@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   IonPage,
   IonHeader,
@@ -13,16 +13,27 @@ import {
   IonSpinner,
   IonText,
 } from "@ionic/react";
-import { useLocation } from "react-router-dom";
+import { useHistory, useLocation } from "react-router-dom";
 import { api } from "../lib/api";
 import ProgressBar from "../components/ProgressBar"; 
-
-const STUDENT_ID = "a9800bac-f88a-4538-9397-9a9c77dc2b7d";
+import { useSession } from "../store/session";
 
 type Subject = "matematica" | "castellano";
 
 type RawItem = {
-  [key: string]: any;
+  id: number | string;
+  subject?: Subject;
+  prompt?: unknown;
+  stem?: unknown;
+  enunciado?: unknown;
+  question?: unknown;
+  options?: unknown;
+  correct_answer?: unknown;
+  answer?: unknown;
+  solution?: unknown;
+  correct?: unknown;
+  correctOption?: unknown;
+  [key: string]: unknown;
 };
 
 type Item = {
@@ -33,10 +44,6 @@ type Item = {
   correctAnswer: string;
 };
 
-type LocationState = {
-  subject?: Subject;
-};
-
 function getSubjectFromLocation(search: string): Subject {
   try {
     const params = new URLSearchParams(search);
@@ -44,7 +51,7 @@ function getSubjectFromLocation(search: string): Subject {
     if (s === "castellano") return "castellano";
     if (s === "matematica") return "matematica";
   } catch (e) {
-    console.warn("No se pudo parsear subject desde la URL", e);
+    // ignorar y usar default
   }
   // valor por defecto
   return "matematica";
@@ -55,47 +62,47 @@ function getSubjectFromLocation(search: string): Subject {
  * que el frontend pueda usar sin problemas.
  */
 function normalizeItem(raw: RawItem): Item {
-  const stem =
+  const stemSource =
     raw.prompt ||
     raw.stem ||
     raw.enunciado ||
     raw.question ||
     "Ejercicio";
+  const stem = typeof stemSource === "string" ? stemSource : "Ejercicio";
 
-  // Opciones: puede venir como array real o como string JSON
   let opts: string[] = [];
-  if (Array.isArray(raw.options)) {
-    opts = raw.options.map((o: any) => String(o));
-  } else if (typeof raw.options === "string") {
+  const rawOptions = raw.options;
+  if (Array.isArray(rawOptions)) {
+    opts = rawOptions.map((o) => String(o ?? ""));
+  } else if (typeof rawOptions === "string") {
     try {
-      const parsed = JSON.parse(raw.options);
+      const parsed = JSON.parse(rawOptions);
       if (Array.isArray(parsed)) {
-        opts = parsed.map((o: any) => String(o));
+        opts = parsed.map((o) => String(o ?? ""));
       }
     } catch {
-      // si falla el parseo, lo dejamos vacío
       opts = [];
     }
   }
 
-  // Respuesta correcta
-  const correctRaw =
+  const correctSource =
     raw.correct_answer ??
     raw.answer ??
     raw.solution ??
     raw.correct ??
     raw.correctOption ??
     "";
+  const correctValue =
+    typeof correctSource === "string" || typeof correctSource === "number"
+      ? String(correctSource)
+      : "";
 
   return {
     id: Number(raw.id),
-    subject: (raw.subject as Subject) || "matematica",
-    stem: String(stem),
+    subject: raw.subject || "matematica",
+    stem,
     options: opts,
-    correctAnswer:
-      correctRaw !== undefined && correctRaw !== null
-        ? String(correctRaw)
-        : "",
+    correctAnswer: correctValue,
   };
 }
 
@@ -121,6 +128,8 @@ function checkIsCorrect(item: Item, chosen: string): boolean {
 
 const Play: React.FC = () => {
   const location = useLocation();
+  const history = useHistory();
+  const { hydrate, hydrated, user } = useSession();
   const subject = getSubjectFromLocation(location.search);
 
 
@@ -133,6 +142,7 @@ const Play: React.FC = () => {
     null
   );
   const [startTime, setStartTime] = useState<number>(Date.now());
+  const loadingRef = useRef(false);
 
   // 🔹 Estados para la barra de progreso / gamificación
   const [xp, setXp] = useState(0);
@@ -141,10 +151,22 @@ const Play: React.FC = () => {
   const [totalCorrect, setTotalCorrect] = useState(0);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  useEffect(() => {
+    hydrate();
+  }, [hydrate]);
+
+  useEffect(() => {
+    if (hydrated && (!user || user.role !== "student")) {
+      history.replace("/login");
+    }
+  }, [hydrated, user, history]);
 
   const current = items[currentIndex] || null;
 
-  async function loadItems() {
+  const loadItems = useCallback(async () => {
+    if (!hydrated || !user || user.role !== "student") return;
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     setLoadingItems(true);
     setFeedback(null);
     setSelectedOption("");
@@ -153,7 +175,7 @@ const Play: React.FC = () => {
     try {
       const res = await api.get("/next-items", {
         params: {
-          student_id: STUDENT_ID,
+          student_id: user.id,
           subject,
           k: 5,
         },
@@ -162,26 +184,25 @@ const Play: React.FC = () => {
       const raw = Array.isArray(res.data) ? res.data : res.data.items ?? [];
       const normalized: Item[] = raw.map((r: RawItem) => normalizeItem(r));
 
-      console.log("DEBUG next-items normalized:", normalized);
-
       setItems(normalized);
       setCurrentIndex(0);
-    } catch (err) {
-      console.error("Error cargando items", err);
+    } catch (_err) {
       setItems([]);
     } finally {
       setLoadingItems(false);
+      loadingRef.current = false;
     }
-  }
+  }, [hydrated, user, subject]);
 
   useEffect(() => {
+    if (!hydrated || !user || user.role !== "student") {
+      return;
+    }
     loadItems();
-  }, [subject]);
+  }, [hydrated, user, user?.role, subject, loadItems]);
 
   async function handleAnswer() {
-    if (!current) return;
-    if (!selectedOption) return;
-    if (loading) return;
+    if (!current || !selectedOption || !user || loading) return;
 
     const isCorrect = checkIsCorrect(current, selectedOption);
     const timeMs = Date.now() - startTime;
@@ -212,7 +233,6 @@ const Play: React.FC = () => {
 
     try {
       await api.post("/attempts", {
-        student_id: STUDENT_ID,
         item_id: current.id,
         subject: current.subject || subject,
         is_correct: isCorrect,
@@ -243,8 +263,7 @@ const Play: React.FC = () => {
           loadItems();
         }, 1200);
       }
-    } catch (err) {
-      console.error("Error enviando intento", err);
+    } catch (_err) {
       setFeedback({
         ok: false,
         msg: "Ocurrió un error al guardar tu respuesta. Intenta de nuevo.",
@@ -270,81 +289,90 @@ const Play: React.FC = () => {
       </IonHeader>
 
       <IonContent className="ion-padding">
-        {/* 🔹 Barra de progreso gamificada */}
-        <ProgressBar
-          xp={xp}
-          level={level}
-          accuracy={accuracy}
-          currentStreak={currentStreak}
-          bestStreak={bestStreak}
-        />
-
-        {loadingItems && (
+        {!hydrated || !user || user.role !== "student" ? (
           <div className="ion-text-center">
             <IonSpinner />
-            <p>Cargando ejercicios...</p>
+            <p>Preparando tu sesión...</p>
           </div>
-        )}
+        ) : (
+          <>
+            {/* 🔹 Barra de progreso gamificada */}
+            <ProgressBar
+              xp={xp}
+              level={level}
+              accuracy={accuracy}
+              currentStreak={currentStreak}
+              bestStreak={bestStreak}
+            />
 
-        {!loadingItems && !current && (
-          <div className="ion-text-center">
-            <IonText>No hay ejercicios disponibles ahora mismo.</IonText>
-            <br />
-            <IonButton onClick={loadItems}>Recargar</IonButton>
-          </div>
-        )}
-
-        {!loadingItems && current && (
-          <IonCard>
-            <IonCardHeader>
-              <IonCardTitle>Ejercicio #{current.id}</IonCardTitle>
-            </IonCardHeader>
-            <IonCardContent>
-              <p style={{ marginBottom: "1rem" }}>{current.stem}</p>
-
-              {/* Opciones de elección múltiple */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {current.options.map((opt) => (
-                  <IonButton
-                    key={opt}
-                    expand="block"
-                    fill={selectedOption === opt ? "solid" : "outline"}
-                    color={selectedOption === opt ? "primary" : "medium"}
-                    onClick={() => setSelectedOption(opt)}
-                  >
-                    {opt}
-                  </IonButton>
-                ))}
+            {loadingItems && (
+              <div className="ion-text-center">
+                <IonSpinner />
+                <p>Cargando ejercicios...</p>
               </div>
+            )}
 
-              <div style={{ marginTop: "1rem", display: "flex", gap: 8 }}>
-                <IonButton
-                  expand="block"
-                  onClick={handleAnswer}
-                  disabled={loading || !selectedOption}
-                >
-                  {loading ? <IonSpinner /> : "Responder"}
-                </IonButton>
-                <IonButton
-                  expand="block"
-                  color="medium"
-                  onClick={async () => {
-                    await loadItems();
-                  }}
-                >
-                  Cambiar ejercicios
-                </IonButton>
+            {!loadingItems && !current && (
+              <div className="ion-text-center">
+                <IonText>No hay ejercicios disponibles ahora mismo.</IonText>
+                <br />
+                <IonButton onClick={loadItems}>Recargar</IonButton>
               </div>
+            )}
 
-              {feedback && (
-                <div style={{ marginTop: "1rem" }}>
-                  <IonText color={feedback.ok ? "success" : "danger"}>
-                    {feedback.msg}
-                  </IonText>
-                </div>
-              )}
-            </IonCardContent>
-          </IonCard>
+            {!loadingItems && current && (
+              <IonCard>
+                <IonCardHeader>
+                  <IonCardTitle>Ejercicio #{current.id}</IonCardTitle>
+                </IonCardHeader>
+                <IonCardContent>
+                  <p style={{ marginBottom: "1rem" }}>{current.stem}</p>
+
+                  {/* Opciones de elección múltiple */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                    {current.options.map((opt) => (
+                      <IonButton
+                        key={opt}
+                        expand="block"
+                        fill={selectedOption === opt ? "solid" : "outline"}
+                        color={selectedOption === opt ? "primary" : "medium"}
+                        onClick={() => setSelectedOption(opt)}
+                      >
+                        {opt}
+                      </IonButton>
+                    ))}
+                  </div>
+
+                  <div style={{ marginTop: "1rem", display: "flex", gap: 8 }}>
+                    <IonButton
+                      expand="block"
+                      onClick={handleAnswer}
+                      disabled={loading || !selectedOption}
+                    >
+                      {loading ? <IonSpinner /> : "Responder"}
+                    </IonButton>
+                    <IonButton
+                      expand="block"
+                      color="medium"
+                      onClick={async () => {
+                        await loadItems();
+                      }}
+                    >
+                      Cambiar ejercicios
+                    </IonButton>
+                  </div>
+
+                  {feedback && (
+                    <div style={{ marginTop: "1rem" }}>
+                      <IonText color={feedback.ok ? "success" : "danger"}>
+                        {feedback.msg}
+                      </IonText>
+                    </div>
+                  )}
+                </IonCardContent>
+              </IonCard>
+            )}
+          </>
         )}
       </IonContent>
     </IonPage>
