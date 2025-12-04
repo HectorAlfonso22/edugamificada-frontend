@@ -5,10 +5,6 @@ import {
   IonToolbar,
   IonTitle,
   IonContent,
-  IonCard,
-  IonCardHeader,
-  IonCardTitle,
-  IonCardContent,
   IonButton,
   IonSpinner,
   IonText,
@@ -288,15 +284,14 @@ const Play: React.FC = () => {
         </IonToolbar>
       </IonHeader>
 
-      <IonContent className="ion-padding">
+      <IonContent className="app-background">
         {!hydrated || !user || user.role !== "student" ? (
-          <div className="ion-text-center">
+          <div className="auth-layout">
             <IonSpinner />
             <p>Preparando tu sesión...</p>
           </div>
         ) : (
-          <>
-            {/* 🔹 Barra de progreso gamificada */}
+          <div className="app-shell question-layout">
             <ProgressBar
               xp={xp}
               level={level}
@@ -306,14 +301,14 @@ const Play: React.FC = () => {
             />
 
             {loadingItems && (
-              <div className="ion-text-center">
+              <div className="question-card">
                 <IonSpinner />
-                <p>Cargando ejercicios...</p>
+                <p style={{ marginTop: 12 }}>Cargando ejercicios...</p>
               </div>
             )}
 
             {!loadingItems && !current && (
-              <div className="ion-text-center">
+              <div className="question-card">
                 <IonText>No hay ejercicios disponibles ahora mismo.</IonText>
                 <br />
                 <IonButton onClick={loadItems}>Recargar</IonButton>
@@ -321,58 +316,66 @@ const Play: React.FC = () => {
             )}
 
             {!loadingItems && current && (
-              <IonCard>
-                <IonCardHeader>
-                  <IonCardTitle>Ejercicio #{current.id}</IonCardTitle>
-                </IonCardHeader>
-                <IonCardContent>
-                  <p style={{ marginBottom: "1rem" }}>{current.stem}</p>
+              <div className="question-card">
+                <span className="question-card__subject">
+                  {current.subject === "matematica" ? "Matemática" : "Castellano"}
+                </span>
+                <h2>Ejercicio #{current.id}</h2>
+                <p style={{ fontSize: 18, lineHeight: 1.5 }}>{current.stem}</p>
 
-                  {/* Opciones de elección múltiple */}
-                  <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                    {current.options.map((opt) => (
-                      <IonButton
-                        key={opt}
-                        expand="block"
-                        fill={selectedOption === opt ? "solid" : "outline"}
-                        color={selectedOption === opt ? "primary" : "medium"}
-                        onClick={() => setSelectedOption(opt)}
-                      >
-                        {opt}
-                      </IonButton>
-                    ))}
-                  </div>
-
-                  <div style={{ marginTop: "1rem", display: "flex", gap: 8 }}>
-                    <IonButton
-                      expand="block"
-                      onClick={handleAnswer}
-                      disabled={loading || !selectedOption}
+                <div className="option-grid">
+                  {current.options.map((opt) => (
+                    <button
+                      key={opt}
+                      className={`option-button ${
+                        selectedOption === opt ? "is-selected" : ""
+                      }`}
+                      onClick={() => setSelectedOption(opt)}
                     >
-                      {loading ? <IonSpinner /> : "Responder"}
-                    </IonButton>
-                    <IonButton
-                      expand="block"
-                      color="medium"
-                      onClick={async () => {
-                        await loadItems();
-                      }}
-                    >
-                      Cambiar ejercicios
-                    </IonButton>
-                  </div>
+                      {opt}
+                    </button>
+                  ))}
+                </div>
 
-                  {feedback && (
-                    <div style={{ marginTop: "1rem" }}>
-                      <IonText color={feedback.ok ? "success" : "danger"}>
-                        {feedback.msg}
-                      </IonText>
-                    </div>
-                  )}
-                </IonCardContent>
-              </IonCard>
+                <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
+                  <IonButton
+                    onClick={handleAnswer}
+                    disabled={loading || !selectedOption}
+                  >
+                    {loading ? <IonSpinner /> : "Comprobar"}
+                  </IonButton>
+                  <IonButton
+                    color="medium"
+                    fill="outline"
+                    onClick={async () => {
+                      await loadItems();
+                    }}
+                  >
+                    Cambiar ejercicios
+                  </IonButton>
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`feedback-banner ${
+                      feedback.ok ? "success" : "error"
+                    }`}
+                  >
+                    {feedback.msg}
+                  </div>
+                )}
+              </div>
             )}
-          </>
+
+            <IonButton
+              expand="block"
+              fill="outline"
+              color="medium"
+              onClick={() => history.push("/")}
+            >
+              Volver al inicio
+            </IonButton>
+          </div>
         )}
       </IonContent>
     </IonPage>

@@ -1,10 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   IonButton,
-  IonCard,
-  IonCardContent,
-  IonCardHeader,
-  IonCardTitle,
   IonContent,
   IonHeader,
   IonInput,
@@ -156,22 +152,31 @@ const TeacherPanel: React.FC = () => {
           <IonTitle>Panel docente</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
+      <IonContent className="app-background">
         {!hydrated || !user || user.role !== "teacher" ? (
-          <div className="ion-text-center">
+          <div className="auth-layout">
             <IonSpinner />
           </div>
         ) : (
-          <>
-            <form onSubmit={handleSubmit}>
-              <IonCard>
-                <IonCardHeader>
-                  <IonCardTitle>
-                    {editingId ? "Editar pregunta" : "Nueva pregunta"}
-                  </IonCardTitle>
-                </IonCardHeader>
-                <IonCardContent>
-                  <IonList>
+          <div className="app-shell">
+            <section className="hero-card">
+              <div>
+                <p className="eyebrow">Hola, profe</p>
+                <h1>Diseña retos memorables</h1>
+                <p>
+                  Centraliza tus preguntas y comparte contenido fresco con tus estudiantes.
+                </p>
+                <div className="stat-pill">
+                  Preguntas creadas: {questions.length}
+                </div>
+              </div>
+            </section>
+
+            <div className="teacher-grid">
+              <div className="teacher-card">
+                <h3>{editingId ? "Editar pregunta" : "Nueva pregunta"}</h3>
+                <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <IonList lines="none">
                     <IonItem>
                       <IonLabel position="stacked">Materia</IonLabel>
                       <IonSelect
@@ -224,12 +229,7 @@ const TeacherPanel: React.FC = () => {
                       </IonItem>
                     ))}
                   </IonList>
-                  <IonButton
-                    expand="block"
-                    fill="outline"
-                    type="button"
-                    onClick={addOptionField}
-                  >
+                  <IonButton expand="block" fill="outline" type="button" onClick={addOptionField}>
                     Agregar opción
                   </IonButton>
                   {error && (
@@ -237,12 +237,7 @@ const TeacherPanel: React.FC = () => {
                       <p>{error}</p>
                     </IonText>
                   )}
-                  <IonButton
-                    type="submit"
-                    expand="block"
-                    disabled={saving}
-                    style={{ marginTop: "1rem" }}
-                  >
+                  <IonButton type="submit" expand="block" disabled={saving}>
                     {saving
                       ? "Guardando..."
                       : editingId
@@ -250,25 +245,15 @@ const TeacherPanel: React.FC = () => {
                       : "Guardar pregunta"}
                   </IonButton>
                   {editingId && (
-                    <IonButton
-                      type="button"
-                      expand="block"
-                      fill="clear"
-                      color="medium"
-                      onClick={resetForm}
-                    >
+                    <IonButton type="button" expand="block" fill="clear" color="medium" onClick={resetForm}>
                       Cancelar edición
                     </IonButton>
                   )}
-                </IonCardContent>
-              </IonCard>
-            </form>
+                </form>
+              </div>
 
-            <IonCard>
-              <IonCardHeader>
-                <IonCardTitle>Mis preguntas</IonCardTitle>
-              </IonCardHeader>
-              <IonCardContent>
+              <div className="teacher-card">
+                <h3>Mis preguntas</h3>
                 {loading ? (
                   <IonSpinner />
                 ) : listError ? (
@@ -276,32 +261,34 @@ const TeacherPanel: React.FC = () => {
                 ) : questions.length === 0 ? (
                   <IonText>No has creado preguntas todavía.</IonText>
                 ) : (
-                  <IonList>
-                    {questions.map((q) => (
-                      <IonItem key={q.id}>
-                        <IonLabel>
-                          <p>
-                            <strong>
+                  <div className="questions-table">
+                    <ul>
+                      {questions.map((q) => (
+                        <li key={q.id}>
+                          <div>
+                            <p className="eyebrow">
                               {q.subject === "matematica" ? "Matemática" : "Castellano"}
-                            </strong>
-                          </p>
-                          <p>{q.prompt}</p>
-                          <small>Respuesta: {q.answer}</small>
-                        </IonLabel>
-                        <IonButton slot="end" size="small" onClick={() => handleEdit(q)}>
-                          Editar
-                        </IonButton>
-                      </IonItem>
-                    ))}
-                  </IonList>
+                            </p>
+                            <strong>{q.prompt}</strong>
+                            <p style={{ color: "var(--edu-muted)", margin: 0 }}>
+                              Respuesta: {q.answer}
+                            </p>
+                          </div>
+                          <IonButton size="small" onClick={() => handleEdit(q)}>
+                            Editar
+                          </IonButton>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 )}
-              </IonCardContent>
-            </IonCard>
+              </div>
+            </div>
 
             <IonButton expand="block" onClick={() => history.push("/")}>
               Volver al inicio
             </IonButton>
-          </>
+          </div>
         )}
       </IonContent>
     </IonPage>

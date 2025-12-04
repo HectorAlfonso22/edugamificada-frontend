@@ -77,84 +77,91 @@ const Register: React.FC = () => {
           <IonTitle>Crear cuenta</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
-        <form onSubmit={handleSubmit}>
-          <IonList>
-            <IonItem>
-              <IonLabel position="stacked">Email</IonLabel>
-              <IonInput
-                type="email"
-                required
-                value={form.email}
-                onIonChange={(e) => handleChange("email", e.detail.value || "")}
-              />
-            </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">Contraseña</IonLabel>
-              <IonInput
-                type="password"
-                required
-                value={form.password}
-                onIonChange={(e) => handleChange("password", e.detail.value || "")}
-              />
-            </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">Nombre a mostrar</IonLabel>
-              <IonInput
-                value={form.display_name}
-                onIonChange={(e) =>
-                  handleChange("display_name", e.detail.value || "")
-                }
-              />
-            </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">Rol</IonLabel>
-              <IonSelect
-                value={form.role}
-                interface="popover"
-                onIonChange={(e) => handleChange("role", e.detail.value)}
+      <IonContent className="app-background">
+        <div className="auth-layout">
+          <div className="auth-card">
+            <h1>Únete a EduGamificada</h1>
+            <p>Elige tu rol y comienza a aprender o crear contenido de inmediato.</p>
+
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <IonList lines="none">
+                <IonItem>
+                  <IonLabel position="stacked">Email</IonLabel>
+                  <IonInput
+                    type="email"
+                    required
+                    value={form.email}
+                    onIonChange={(e) => handleChange("email", e.detail.value || "")}
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonLabel position="stacked">Contraseña</IonLabel>
+                  <IonInput
+                    type="password"
+                    required
+                    value={form.password}
+                    onIonChange={(e) => handleChange("password", e.detail.value || "")}
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonLabel position="stacked">Nombre a mostrar</IonLabel>
+                  <IonInput
+                    value={form.display_name}
+                    onIonChange={(e) =>
+                      handleChange("display_name", e.detail.value || "")
+                    }
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonLabel position="stacked">Rol</IonLabel>
+                  <IonSelect
+                    value={form.role}
+                    interface="popover"
+                    onIonChange={(e) => handleChange("role", e.detail.value)}
+                  >
+                    <IonSelectOption value="student">Alumno</IonSelectOption>
+                    <IonSelectOption value="teacher">Profesor</IonSelectOption>
+                  </IonSelect>
+                </IonItem>
+                {form.role === "student" && (
+                  <IonItem>
+                    <IonLabel position="stacked">Edad</IonLabel>
+                    <IonInput
+                      type="number"
+                      min="5"
+                      max="99"
+                      value={form.age}
+                      placeholder="Puedes completarla luego"
+                      onIonChange={(e) => handleChange("age", e.detail.value || "")}
+                    />
+                  </IonItem>
+                )}
+              </IonList>
+
+              {error && (
+                <IonText color="danger">
+                  <p>{error}</p>
+                </IonText>
+              )}
+
+              <IonButton
+                type="submit"
+                expand="block"
+                disabled={loading || !form.email || !form.password}
               >
-                <IonSelectOption value="student">Alumno</IonSelectOption>
-                <IonSelectOption value="teacher">Profesor</IonSelectOption>
-              </IonSelect>
-            </IonItem>
-            {form.role === "student" && (
-              <IonItem>
-                <IonLabel position="stacked">Edad</IonLabel>
-                <IonInput
-                  type="number"
-                  min="5"
-                  max="99"
-                  value={form.age}
-                  placeholder="Puedes completarla luego"
-                  onIonChange={(e) => handleChange("age", e.detail.value || "")}
-                />
-              </IonItem>
-            )}
-          </IonList>
+                {loading ? "Creando..." : "Crear cuenta"}
+              </IonButton>
+            </form>
 
-          {error && (
-            <IonText color="danger">
-              <p>{error}</p>
+            <IonText>
+              ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
             </IonText>
-          )}
 
-          <IonButton
-            type="submit"
-            expand="block"
-            disabled={loading || !form.email || !form.password}
-          >
-            {loading ? "Creando..." : "Crear cuenta"}
-          </IonButton>
-        </form>
-
-        <IonText>
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
-        </IonText>
-
-        <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
-          Volver
-        </IonButton>
+            <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
+              Volver
+            </IonButton>
+          </div>
+        </div>
       </IonContent>
     </IonPage>
   );

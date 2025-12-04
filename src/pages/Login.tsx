@@ -59,51 +59,58 @@ const Login: React.FC = () => {
           <IonTitle>Iniciar sesión</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
-        <form onSubmit={handleSubmit}>
-          <IonList>
-            <IonItem>
-              <IonLabel position="stacked">Email</IonLabel>
-              <IonInput
-                type="email"
-                value={form.email}
-                required
-                onIonChange={(e) => handleChange("email", e.detail.value || "")}
-              />
-            </IonItem>
-            <IonItem>
-              <IonLabel position="stacked">Contraseña</IonLabel>
-              <IonInput
-                type="password"
-                value={form.password}
-                required
-                onIonChange={(e) => handleChange("password", e.detail.value || "")}
-              />
-            </IonItem>
-          </IonList>
+      <IonContent className="app-background">
+        <div className="auth-layout">
+          <div className="auth-card">
+            <h1>Bienvenido de nuevo</h1>
+            <p>Continúa tus misiones personalizadas con un solo click.</p>
 
-          {error && (
-            <IonText color="danger">
-              <p>{error}</p>
+            <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <IonList lines="none">
+                <IonItem>
+                  <IonLabel position="stacked">Email</IonLabel>
+                  <IonInput
+                    type="email"
+                    value={form.email}
+                    required
+                    onIonChange={(e) => handleChange("email", e.detail.value || "")}
+                  />
+                </IonItem>
+                <IonItem>
+                  <IonLabel position="stacked">Contraseña</IonLabel>
+                  <IonInput
+                    type="password"
+                    value={form.password}
+                    required
+                    onIonChange={(e) => handleChange("password", e.detail.value || "")}
+                  />
+                </IonItem>
+              </IonList>
+
+              {error && (
+                <IonText color="danger">
+                  <p>{error}</p>
+                </IonText>
+              )}
+
+              <IonButton
+                type="submit"
+                expand="block"
+                disabled={loading || !form.email || !form.password}
+              >
+                {loading ? "Ingresando..." : "Entrar"}
+              </IonButton>
+            </form>
+
+            <IonText>
+              ¿Aún no tienes cuenta? <Link to="/register">Crea una</Link>
             </IonText>
-          )}
 
-          <IonButton
-            type="submit"
-            expand="block"
-            disabled={loading || !form.email || !form.password}
-          >
-            {loading ? "Ingresando..." : "Ingresar"}
-          </IonButton>
-        </form>
-
-        <IonText>
-          ¿No tienes cuenta? <Link to="/register">Regístrate aquí</Link>
-        </IonText>
-
-        <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
-          Volver
-        </IonButton>
+            <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
+              Volver
+            </IonButton>
+          </div>
+        </div>
       </IonContent>
     </IonPage>
   );

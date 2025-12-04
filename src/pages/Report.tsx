@@ -45,6 +45,9 @@ export default function Report() {
       .finally(() => setLoading(false));
   }, [user]);
 
+  const accuracyPercent = Math.round((data?.accuracy || 0) * 100);
+  const avgTime = Math.round((data?.time_avg_ms || 0) / 1000);
+
   return (
     <IonPage>
       <IonHeader>
@@ -53,37 +56,80 @@ export default function Report() {
         </IonToolbar>
       </IonHeader>
 
-      <IonContent className="ion-padding">
+      <IonContent className="app-background">
         {!hydrated || !user ? (
-          <div className="ion-text-center">
+          <div className="auth-layout">
             <IonSpinner />
           </div>
         ) : (
-          <>
-            <p>
-              <b>XP:</b> {xp}
-            </p>
+          <div className="app-shell">
+            <section className="hero-card">
+              <div>
+                <p className="eyebrow">Resumen general</p>
+                <h1>Tu viaje de aprendizaje</h1>
+                <p>
+                  Revisa tus métricas y descubre en qué habilidades puedes seguir creciendo.
+                </p>
+                <div className="stat-pill">XP acumulado: {xp}</div>
+              </div>
+            </section>
+
             {loading ? (
-              <IonSpinner />
+              <div className="question-card">
+                <IonSpinner />
+              </div>
             ) : !data ? (
-              "No hay datos todavía."
+              <div className="question-card">
+                Aún no registramos datos suficientes. Responde algunos ejercicios para ver tu informe.
+              </div>
             ) : (
               <>
-                <p>
-                  <b>Intentos:</b> {data.attempts}
-                </p>
-                <p>
-                  <b>Exactitud:</b> {Math.round((data.accuracy || 0) * 100)}%
-                </p>
-                <p>
-                  <b>Tiempo promedio:</b> {Math.round((data.time_avg_ms || 0) / 1000)}s
-                </p>
+                <div className="report-grid">
+                  <div className="report-card">
+                    <p className="eyebrow">Intentos</p>
+                    <h2>{data.attempts}</h2>
+                    <p style={{ color: "var(--edu-muted)" }}>
+                      Actividad total en todas las materias.
+                    </p>
+                  </div>
+                  <div className="report-card">
+                    <p className="eyebrow">Precisión</p>
+                    <h2>{accuracyPercent}%</h2>
+                    <p>Porcentaje de respuestas correctas.</p>
+                  </div>
+                  <div className="report-card">
+                    <p className="eyebrow">Tiempo promedio</p>
+                    <h2>{avgTime}s</h2>
+                    <p>Tiempo que tardas en resolver cada reto.</p>
+                  </div>
+                </div>
+
+                <div className="question-card">
+                  <h2>Oportunidades de mejora</h2>
+                  <p>
+                    Refuerza estas habilidades para subir tu nivel más rápido.
+                  </p>
+                  <div className="weak-list">
+                    {(data.weak_skills || []).map((skill) => (
+                      <div key={skill.name} className="weak-item">
+                        <strong>{skill.name}</strong>
+                        <span>{Math.round(skill.p * 100)}%</span>
+                      </div>
+                    ))}
+                    {(!data.weak_skills || data.weak_skills.length === 0) && (
+                      <div className="weak-item">
+                        ¡Gran trabajo! No detectamos debilidades por ahora.
+                      </div>
+                    )}
+                  </div>
+                </div>
               </>
             )}
+
             <IonButton expand="block" onClick={() => history.push("/")}>
               Volver a inicio
             </IonButton>
-          </>
+          </div>
         )}
       </IonContent>
     </IonPage>

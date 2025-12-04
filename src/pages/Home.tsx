@@ -5,9 +5,7 @@ import {
   IonHeader,
   IonPage,
   IonSpinner,
-  IonTitle,
   IonToolbar,
-  IonText,
 } from "@ionic/react";
 import { useHistory } from "react-router-dom";
 import { useSession } from "../store/session";
@@ -47,86 +45,111 @@ export default function Home() {
     }
   };
 
+  const SubjectCard = ({
+    emoji,
+    title,
+    subject,
+  }: {
+    emoji: string;
+    title: string;
+    subject: "matematica" | "castellano";
+  }) => (
+    <button
+      className="subject-card"
+      onClick={() => handleSelectSubject(subject)}
+    >
+      <span>{emoji}</span>
+      <strong>{title}</strong>
+      <p className="eyebrow">Empezar lección</p>
+    </button>
+  );
+
   return (
     <IonPage>
-      <IonHeader>
+      <IonHeader translucent={true}>
         <IonToolbar>
-          <IonTitle>EduGamificada</IonTitle>
+          <div style={{ padding: "12px 16px", fontWeight: 700 }}>EduGamificada</div>
         </IonToolbar>
       </IonHeader>
-
-      <IonContent className="ion-padding">
+      <IonContent className="app-background" fullscreen>
         {!hydrated ? (
-          <div className="ion-text-center">
+          <div className="auth-layout">
             <IonSpinner />
           </div>
         ) : (
-          <>
-            {user ? (
-              <>
-                <IonText>
-                  Hola{" "}
-                  <strong>{user.display_name || user.email}</strong>
-                </IonText>
-                <p>Rol: {user.role === "student" ? "Alumno" : "Profesor"}</p>
-              </>
-            ) : (
-              <IonText>
-                Inicia sesión para guardar tu progreso y poder jugar.
-              </IonText>
-            )}
-
-            {!user && (
-              <>
-                <IonButton expand="block" onClick={() => history.push("/login")}>
-                  Iniciar sesión
-                </IonButton>
-                <IonButton
-                  expand="block"
-                  fill="outline"
-                  onClick={() => history.push("/register")}
-                >
-                  Crear cuenta
-                </IonButton>
-              </>
-            )}
+          <div className="app-shell">
+            <section className="hero-card">
+              <div>
+                <p className="eyebrow">
+                  {user ? (user.role === "student" ? "Alumno activo" : "Panel docente") : "Bienvenido"}
+                </p>
+                <h1>
+                  {user
+                    ? `Hola ${user.display_name || user.email.split("@")[0]}`
+                    : "Aprender nunca fue tan divertido"}
+                </h1>
+                <p>
+                  Practica habilidades, desbloquea logros y comparte retos.
+                </p>
+                {user ? (
+                  <div className="stat-pill">
+                    {user.role === "student" ? "📚 Alumno" : "🧑‍🏫 Profesor"}
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", gap: 12, marginTop: 18 }}>
+                    <IonButton onClick={() => history.push("/register")}>Crear cuenta</IonButton>
+                    <IonButton fill="outline" onClick={() => history.push("/login")}>
+                      Iniciar sesión
+                    </IonButton>
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="stat-pill">⭐ Más de 120 retos interactivos</div>
+                <div className="stat-pill">🗓️ Sesiones diarias personalizadas</div>
+              </div>
+            </section>
 
             {user?.role === "student" && (
               <>
-                <h2>Elegí la materia</h2>
-                <IonButton expand="block" onClick={() => handleSelectSubject("matematica")}>
-                  Matemática
-                </IonButton>
-                <IonButton expand="block" onClick={() => handleSelectSubject("castellano")}>
-                  Castellano
-                </IonButton>
-                <IonButton
-                  expand="block"
-                  color="medium"
-                  onClick={() => history.push("/report")}
-                >
-                  Ver mi reporte
-                </IonButton>
+                <div>
+                  <p className="eyebrow">Tu próxima misión</p>
+                  <h2 className="section-title">Elige una materia para continuar</h2>
+                </div>
+                <div className="subject-grid">
+                  <SubjectCard emoji="🧮" title="Matemática" subject="matematica" />
+                  <SubjectCard emoji="📚" title="Castellano" subject="castellano" />
+                  <button
+                    className="subject-card"
+                    onClick={() => history.push("/report")}
+                  >
+                    <span>📈</span>
+                    <strong>Ver mi progreso</strong>
+                    <p className="eyebrow">Revisa tus logros</p>
+                  </button>
+                </div>
               </>
             )}
 
             {user?.role === "teacher" && (
-              <IonButton expand="block" onClick={() => history.push("/teacher")}>
-                Ir al panel docente
-              </IonButton>
+              <div className="subject-card" style={{ cursor: "pointer" }} onClick={() => history.push("/teacher")}>
+                <span>🧑‍🏫</span>
+                <strong>Panel docente</strong>
+                <p>Diseña preguntas, sigue el avance y comparte desafíos.</p>
+              </div>
             )}
 
             {user && (
               <IonButton
                 expand="block"
-                color="danger"
                 fill="outline"
+                color="medium"
                 onClick={logout}
               >
                 Cerrar sesión
               </IonButton>
             )}
-          </>
+          </div>
         )}
 
         <SelectAgeModal
