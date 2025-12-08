@@ -111,6 +111,11 @@ export async function listTeacherQuestions(): Promise<TeacherQuestion[]> {
   return data.questions;
 }
 
+export async function getReportSummary(student_id: string) {
+  const { data } = await api.get("/reports/summary", { params: { sid: student_id } });
+  return data;
+}
+
 export async function getProgress(student_id: string, subject: string) {
   const { data } = await api.get("/progress", {
     params: { student_id, subject },

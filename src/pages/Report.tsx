@@ -8,7 +8,7 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
-import { api } from "../lib/api";
+import { api, getReportSummary } from "../lib/api";
 import { useSession } from "../store/session";
 import { useHistory } from "react-router-dom";
 
@@ -23,6 +23,12 @@ export default function Report() {
   const { user, hydrate, hydrated, xp } = useSession();
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(false);
+  const [summary, setSummary] = useState<{
+    overview?: string;
+    strengths?: string[];
+    focus?: string[];
+  } | null>(null);
+  const [loadingSummary, setLoadingSummary] = useState(false);
   const history = useHistory();
 
   useEffect(() => {
@@ -43,6 +49,12 @@ export default function Report() {
       .then((r) => setData(r.data))
       .catch(() => setData(null))
       .finally(() => setLoading(false));
+
+    setLoadingSummary(true);
+    getReportSummary(user.id)
+      .then((res) => setSummary(res))
+      .catch(() => setSummary(null))
+      .finally(() => setLoadingSummary(false));
   }, [user]);
 
   const accuracyPercent = Math.round((data?.accuracy || 0) * 100);
@@ -122,6 +134,39 @@ export default function Report() {
                       </div>
                     )}
                   </div>
+                </div>
+
+                <div className="question-card">
+                  <h2>Resumen inteligente</h2>
+                  {loadingSummary ? (
+                    <IonSpinner />
+                  ) : !summary ? (
+                    "No pudimos generar un resumen en este momento."
+                  ) : (
+                    <>
+                      <p>{summary.overview}</p>
+                      {summary.strengths?.length ? (
+                        <div style={{ marginTop: 12 }}>
+                          <p className="eyebrow">Fortalezas</p>
+                          <ul style={{ paddingLeft: 18, margin: 0 }}>
+                            {summary.strengths.map((s: string, idx: number) => (
+                              <li key={idx}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                      {summary.focus?.length ? (
+                        <div style={{ marginTop: 12 }}>
+                          <p className="eyebrow">Próximos pasos</p>
+                          <ul style={{ paddingLeft: 18, margin: 0 }}>
+                            {summary.focus.map((s: string, idx: number) => (
+                              <li key={idx}>{s}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ) : null}
+                    </>
+                  )}
                 </div>
               </>
             )}
