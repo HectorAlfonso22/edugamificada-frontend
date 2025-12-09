@@ -126,6 +126,37 @@ export async function listStudents() {
   return data.students;
 }
 
+export type DailyProgress = {
+  attempts_today: number;
+  goal: number;
+  streak_days: number;
+  history: { date: string; attempts: number }[];
+};
+
+export type Achievement = {
+  code: string;
+  title: string;
+  description: string;
+  earned_at?: string | null;
+};
+
+export async function getAchievements(student_id: string) {
+  const { data } = await api.get<{ achievements: Achievement[] }>(
+    `/students/${student_id}/achievements`
+  );
+  return data.achievements;
+}
+
+export async function getDailyProgress(
+  student_id: string,
+  subject?: Subject
+): Promise<DailyProgress> {
+  const { data } = await api.get("/progress/daily", {
+    params: { sid: student_id, subject },
+  });
+  return data;
+}
+
 export async function getProgress(student_id: string, subject: string) {
   const { data } = await api.get("/progress", {
     params: { student_id, subject },

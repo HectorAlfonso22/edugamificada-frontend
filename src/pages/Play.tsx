@@ -8,9 +8,10 @@ import {
   IonButton,
   IonSpinner,
   IonText,
+  IonToast,
 } from "@ionic/react";
 import { useHistory, useLocation } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, getDailyProgress, DailyProgress } from "../lib/api";
 import ProgressBar from "../components/ProgressBar"; 
 import { useSession } from "../store/session";
 
@@ -149,6 +150,11 @@ const Play: React.FC = () => {
   const [currentStreak, setCurrentStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
   const [mode, setMode] = useState<"adaptive" | "random">("adaptive");
+  const [daily, setDaily] = useState<DailyProgress | null>(null);
+  const [toast, setToast] = useState<{ open: boolean; message: string }>({
+    open: false,
+    message: "",
+  });
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -160,6 +166,7 @@ const Play: React.FC = () => {
   }, [hydrated, user, history]);
 
   const current = items[currentIndex] || null;
+  const multiplier = currentStreak >= 5 ? 1.25 : currentStreak >= 3 ? 1.1 : 1;
 
   const loadItems = useCallback(async () => {
     if (!hydrated || !user || user.role !== "student") return;
@@ -197,6 +204,9 @@ const Play: React.FC = () => {
     if (!hydrated || !user || user.role !== "student") {
       return;
     }
+    getDailyProgress(user.id)
+      .then((res) => setDaily(res))
+      .catch(() => setDaily(null));
     loadItems();
   }, [hydrated, user, user?.role, subject, loadItems]);
 
@@ -222,7 +232,8 @@ const Play: React.FC = () => {
       });
 
       setXp((prev) => {
-        const newXp = prev + 10; // por ejemplo, 10 XP por respuesta correcta
+        const gained = Math.round(10 * multiplier);
+        const newXp = prev + gained;
         setLevel(1 + Math.floor(newXp / 100));
         return newXp;
       });
@@ -231,7 +242,7 @@ const Play: React.FC = () => {
     }
 
     try {
-      await api.post("/attempts", {
+      const { data } = await api.post("/attempts", {
         item_id: current.id,
         subject: current.subject || subject,
         is_correct: isCorrect,
@@ -239,6 +250,17 @@ const Play: React.FC = () => {
         time_ms: timeMs,
         hints_used: 0,
       });
+
+      const unlocked = (data?.achievements_unlocked as { title: string }[] | undefined) || [];
+      if (unlocked.length) {
+        setToast({
+          open: true,
+          message: `Nuevo logro: ${unlocked.map((a) => a.title).join(", ")}`,
+        });
+      }
+      getDailyProgress(user.id)
+        .then((res) => setDaily(res))
+        .catch(() => setDaily(null));
 
       // Siempre mostramos la respuesta correcta, acierte o no
       setFeedback({
@@ -302,6 +324,41 @@ const Play: React.FC = () => {
               currentStreak={currentStreak}
               bestStreak={bestStreak}
             />
+
+            {daily && (
+              <div className="question-card" style={{ padding: 16 }}>
+                <p className="eyebrow">Meta diaria</p>
+                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+                  <strong>
+                    {daily.attempts_today}/{daily.goal} ejercicios
+                  </strong>
+                  <span className="stat-pill">Racha: {daily.streak_days} días</span>
+                  <span className="stat-pill">Multiplicador: x{multiplier.toFixed(2)}</span>
+                </div>
+                <div
+                  style={{
+                    marginTop: 10,
+                    height: 10,
+                    width: "100%",
+                    background: "#edf2f7",
+                    borderRadius: 999,
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${Math.min(
+                        (daily.attempts_today / daily.goal) * 100,
+                        100
+                      )}%`,
+                      height: "100%",
+                      background: "linear-gradient(90deg,#22c55e,#4ade80)",
+                      transition: "width 200ms ease",
+                    }}
+                  />
+                </div>
+              </div>
+            )}
 
             {loadingItems && (
               <div className="question-card">
@@ -409,6 +466,13 @@ const Play: React.FC = () => {
           </div>
         )}
       </IonContent>
+      <IonToast
+        isOpen={toast.open}
+        message={toast.message}
+        duration={2000}
+        color="success"
+        onDidDismiss={() => setToast({ open: false, message: "" })}
+      />
     </IonPage>
   );
 };

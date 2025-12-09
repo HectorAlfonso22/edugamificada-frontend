@@ -8,7 +8,7 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
-import { api, getReportSummary, getProgress, listStudents, AuthUser } from "../lib/api";
+import { api, getReportSummary, getProgress, listStudents, AuthUser, getDailyProgress } from "../lib/api";
 import { useSession } from "../store/session";
 import { useHistory } from "react-router-dom";
 
@@ -34,6 +34,12 @@ export default function Report() {
   const [totalXp, setTotalXp] = useState<number | null>(null);
   const [students, setStudents] = useState<AuthUser[]>([]);
   const [selectedStudent, setSelectedStudent] = useState<AuthUser | null>(null);
+  const [daily, setDaily] = useState<{
+    attempts_today: number;
+    goal: number;
+    streak_days: number;
+    history: { date: string; attempts: number }[];
+  } | null>(null);
   const history = useHistory();
 
   useEffect(() => {
@@ -81,6 +87,11 @@ export default function Report() {
       }, 0);
       setTotalXp(xpSum);
     });
+
+    // Meta diaria / racha
+    getDailyProgress(target.id)
+      .then(setDaily)
+      .catch(() => setDaily(null));
   }, [user, selectedStudent, students]);
 
   const accuracyPercent = Math.round((data?.accuracy || 0) * 100);
@@ -128,6 +139,11 @@ export default function Report() {
                 <div className="stat-pill">
                   XP acumulado: {totalXp !== null ? totalXp : xp}
                 </div>
+                {daily && (
+                  <div className="stat-pill" style={{ marginTop: 8 }}>
+                    Meta diaria: {daily.attempts_today}/{daily.goal} | Racha: {daily.streak_days} días
+                  </div>
+                )}
                 {user.role === "teacher" && students.length > 0 && (
                   <div style={{ marginTop: 12 }}>
                     <p className="eyebrow">Seleccionar alumno</p>
