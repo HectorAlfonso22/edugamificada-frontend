@@ -132,11 +132,16 @@ export default function Home() {
             )}
 
             {user?.role === "teacher" && (
-              <div className="subject-card" style={{ cursor: "pointer" }} onClick={() => history.push("/teacher")}>
-                <span>🧑‍🏫</span>
-                <strong>Panel docente</strong>
-                <p>Diseña preguntas, sigue el avance y comparte desafíos.</p>
-              </div>
+              <>
+                <div className="subject-card" style={{ cursor: "pointer" }} onClick={() => history.push("/teacher")}>
+                  <span>🧑‍🏫</span>
+                  <strong>Panel docente</strong>
+                  <p>Diseña preguntas, sigue el avance y comparte desafíos.</p>
+                </div>
+                <IonButton expand="block" onClick={() => history.push("/report")}>
+                  Ver reportes de alumnos
+                </IonButton>
+              </>
             )}
 
             {user && (

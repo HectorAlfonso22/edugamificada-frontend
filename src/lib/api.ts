@@ -111,9 +111,19 @@ export async function listTeacherQuestions(): Promise<TeacherQuestion[]> {
   return data.questions;
 }
 
+export async function deleteTeacherQuestion(id: number) {
+  const { data } = await api.delete(`/teacher/questions/${id}`);
+  return data;
+}
+
 export async function getReportSummary(student_id: string) {
   const { data } = await api.get("/reports/summary", { params: { sid: student_id } });
   return data;
+}
+
+export async function listStudents() {
+  const { data } = await api.get<{ students: AuthUser[] }>("/teacher/students");
+  return data.students;
 }
 
 export async function getProgress(student_id: string, subject: string) {

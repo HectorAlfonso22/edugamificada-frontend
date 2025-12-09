@@ -38,6 +38,7 @@ type Item = {
   stem: string;
   options: string[];
   correctAnswer: string;
+  reason?: string;
 };
 
 function getSubjectFromLocation(search: string): Subject {
@@ -147,6 +148,7 @@ const Play: React.FC = () => {
   const [totalCorrect, setTotalCorrect] = useState(0);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
+  const [mode, setMode] = useState<"adaptive" | "random">("adaptive");
   useEffect(() => {
     hydrate();
   }, [hydrate]);
@@ -174,6 +176,7 @@ const Play: React.FC = () => {
           student_id: user.id,
           subject,
           k: 5,
+          mode,
         },
       });
 
@@ -188,7 +191,7 @@ const Play: React.FC = () => {
       setLoadingItems(false);
       loadingRef.current = false;
     }
-  }, [hydrated, user, subject]);
+  }, [hydrated, user, subject, mode]);
 
   useEffect(() => {
     if (!hydrated || !user || user.role !== "student") {
@@ -317,9 +320,37 @@ const Play: React.FC = () => {
 
             {!loadingItems && current && (
               <div className="question-card">
-                <span className="question-card__subject">
-                  {current.subject === "matematica" ? "Matemática" : "Castellano"}
-                </span>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="question-card__subject">
+                    {current.subject === "matematica" ? "Matemática" : "Castellano"}
+                  </span>
+                  {current.reason && (
+                    <span className="reason-chip">
+                      {current.reason === "refuerzo" && "Refuerzo"}
+                      {current.reason === "aleatorio" && "Aleatorio"}
+                      {current.reason === "custom" && "Docente"}
+                      {!["refuerzo", "aleatorio", "custom"].includes(current.reason || "")
+                        && current.reason}
+                    </span>
+                  )}
+                </div>
+
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                  <IonButton
+                    size="small"
+                    fill={mode === "adaptive" ? "solid" : "outline"}
+                    onClick={() => setMode("adaptive")}
+                  >
+                    Adaptativo
+                  </IonButton>
+                  <IonButton
+                    size="small"
+                    fill={mode === "random" ? "solid" : "outline"}
+                    onClick={() => setMode("random")}
+                  >
+                    Aleatorio
+                  </IonButton>
+                </div>
                 <h2>Ejercicio #{current.id}</h2>
                 <p style={{ fontSize: 18, lineHeight: 1.5 }}>{current.stem}</p>
 

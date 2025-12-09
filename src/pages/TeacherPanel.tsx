@@ -24,6 +24,7 @@ import {
   Subject,
   TeacherQuestion,
   updateTeacherQuestion,
+  deleteTeacherQuestion,
 } from "../lib/api";
 import { useSession } from "../store/session";
 
@@ -42,6 +43,7 @@ const TeacherPanel: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   useEffect(() => {
     hydrate();
@@ -143,6 +145,23 @@ const TeacherPanel: React.FC = () => {
       options: opts,
       answer: question.answer,
     });
+  };
+
+  const handleDelete = async (id: number) => {
+    const ok = window.confirm("¿Eliminar esta pregunta? Esta acción no se puede deshacer.");
+    if (!ok) return;
+    setDeletingId(id);
+    try {
+      await deleteTeacherQuestion(id);
+      setQuestions((prev) => prev.filter((q) => q.id !== id));
+      if (editingId === id) {
+        resetForm();
+      }
+    } catch (_err) {
+      setListError("No se pudo eliminar la pregunta.");
+    } finally {
+      setDeletingId(null);
+    }
   };
 
   return (
@@ -274,9 +293,20 @@ const TeacherPanel: React.FC = () => {
                               Respuesta: {q.answer}
                             </p>
                           </div>
-                          <IonButton size="small" onClick={() => handleEdit(q)}>
-                            Editar
-                          </IonButton>
+                          <div style={{ display: "flex", gap: 8 }}>
+                            <IonButton size="small" onClick={() => handleEdit(q)}>
+                              Editar
+                            </IonButton>
+                            <IonButton
+                              size="small"
+                              color="danger"
+                              fill="outline"
+                              disabled={deletingId === q.id}
+                              onClick={() => handleDelete(q.id)}
+                            >
+                              {deletingId === q.id ? "Eliminando..." : "Eliminar"}
+                            </IonButton>
+                          </div>
                         </li>
                       ))}
                     </ul>

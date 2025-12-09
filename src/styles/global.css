@@ -287,6 +287,18 @@ ion-button[color="danger"] {
   color: #b91c1c;
 }
 
+.reason-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.12);
+  color: var(--edu-primary-dark);
+  font-weight: 600;
+  font-size: 13px;
+}
+
 .auth-layout,
 .teacher-layout {
   min-height: calc(100vh - 56px);
