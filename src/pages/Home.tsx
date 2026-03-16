@@ -27,10 +27,6 @@ export default function Home() {
     setShowAgeModal(Boolean(user && user.role === "student" && !user.age));
   }, [user]);
 
-  const handleSelectSubject = (subject: "matematica" | "castellano") => {
-    history.push(`/play?subject=${subject}`);
-  };
-
   const handleAgeSave = async (age: number) => {
     try {
       setSavingAge(true);
@@ -54,14 +50,15 @@ export default function Home() {
     title: string;
     subject: "matematica" | "castellano";
   }) => (
-    <button
+    <IonButton
       className="subject-card"
-      onClick={() => handleSelectSubject(subject)}
+      routerLink={`/play?subject=${subject}`}
+      fill="outline"
     >
       <span>{emoji}</span>
       <strong>{title}</strong>
       <p className="eyebrow">Empezar lección</p>
-    </button>
+    </IonButton>
   );
 
   return (

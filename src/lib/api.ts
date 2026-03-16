@@ -5,7 +5,8 @@ const BASE_URL =
 
 export const api = axios.create({
   baseURL: BASE_URL,
-  timeout: 10000,
+  // La generación de preguntas por IA puede tardar más; aumentamos el timeout.
+  timeout: 30000,
 });
 
 export type Subject = "matematica" | "castellano";

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import type { InputChangeEventDetail } from "@ionic/core";
+
 import {
   IonPage,
   IonHeader,
@@ -9,6 +11,7 @@ import {
   IonSpinner,
   IonText,
   IonToast,
+  IonInput,
 } from "@ionic/react";
 import { useHistory, useLocation } from "react-router-dom";
 import { api, getDailyProgress, DailyProgress } from "../lib/api";
@@ -192,7 +195,25 @@ const Play: React.FC = () => {
 
       setItems(normalized);
       setCurrentIndex(0);
-    } catch (_err) {
+
+      if (Array.isArray(res.data) && res.data.length === 0) {
+        setToast({
+          open: true,
+          message:
+            "No se pudieron cargar ejercicios. Intenta nuevamente o prueba cambiando de materia.",
+        });
+      } else if (res.data?.error) {
+        setToast({
+          open: true,
+          message: `Error: ${res.data.error}`,
+        });
+      }
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.detail ||
+        err?.message ||
+        "Error al cargar ejercicios";
+      setToast({ open: true, message: msg });
       setItems([]);
     } finally {
       setLoadingItems(false);
@@ -411,19 +432,31 @@ const Play: React.FC = () => {
                 <h2>Ejercicio #{current.id}</h2>
                 <p style={{ fontSize: 18, lineHeight: 1.5 }}>{current.stem}</p>
 
-                <div className="option-grid">
-                  {current.options.map((opt) => (
-                    <button
-                      key={opt}
-                      className={`option-button ${
-                        selectedOption === opt ? "is-selected" : ""
-                      }`}
-                      onClick={() => setSelectedOption(opt)}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
+                {current.options.length === 0 ? (
+                  <div style={{ marginTop: 16 }}>
+                    <IonInput
+                      placeholder="Escribe tu respuesta"
+                      value={selectedOption}
+                      onIonChange={(e: CustomEvent<InputChangeEventDetail>) =>
+                        setSelectedOption(e.detail.value ?? "")
+                      }
+                    />
+                  </div>
+                ) : (
+                  <div className="option-grid">
+                    {current.options.map((opt) => (
+                      <button
+                        key={opt}
+                        className={`option-button ${
+                          selectedOption === opt ? "is-selected" : ""
+                        }`}
+                        onClick={() => setSelectedOption(opt)}
+                      >
+                        {opt}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <IonButton
