@@ -146,9 +146,11 @@ const Play: React.FC = () => {
   const [feedback, setFeedback] = useState<null | { ok: boolean; msg: string }>(
     null
   );
+  const [awaitingNext, setAwaitingNext] = useState(false);
   const [startTime, setStartTime] = useState<number>(Date.now());
   const loadingRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const nextTimeoutRef = useRef<number | null>(null);
 
   // 🔹 Estados para la barra de progreso / gamificación
   const [xp, setXp] = useState(0);
@@ -270,7 +272,37 @@ const Play: React.FC = () => {
       .catch(() => setDaily(null));
     loadProgress();
     loadItems();
+
+    return () => {
+      // aseguramos cancelar transiciones pendientes al salir
+      if (nextTimeoutRef.current) {
+        window.clearTimeout(nextTimeoutRef.current);
+        nextTimeoutRef.current = null;
+      }
+    };
   }, [hydrated, user, user?.role, subject, loadItems, loadProgress]);
+
+  const clearNextTimeout = () => {
+    if (nextTimeoutRef.current) {
+      window.clearTimeout(nextTimeoutRef.current);
+      nextTimeoutRef.current = null;
+    }
+  };
+
+  const advanceToNext = () => {
+    clearNextTimeout();
+    const nextIndex = currentIndex + 1;
+    if (nextIndex < items.length) {
+      setCurrentIndex(nextIndex);
+      setSelectedOption("");
+      setFeedback(null);
+      setStartTime(Date.now());
+      setAwaitingNext(false);
+    } else {
+      setAwaitingNext(false);
+      loadItems();
+    }
+  };
 
   async function handleAnswer() {
     if (!current || !selectedOption || !user || loading) return;
@@ -280,6 +312,8 @@ const Play: React.FC = () => {
 
     setLoading(true);
     setFeedback(null);
+    setAwaitingNext(false);
+    clearNextTimeout();
 
     // 🔹 Dejamos que el servidor gestione XP, nivel y racha.
     // Esto asegura que no se pierda al recargar o cambiar de sección.
@@ -293,6 +327,7 @@ const Play: React.FC = () => {
         time_ms: timeMs,
         hints_used: 0,
         prompt: current.stem,
+        correct_answer: current.correctAnswer,
       });
 
       const prog = data?.progress;
@@ -318,27 +353,21 @@ const Play: React.FC = () => {
         .catch(() => setDaily(null));
 
       // Siempre mostramos la respuesta correcta, acierte o no
+      const serverFeedback = (data as { feedback?: string }).feedback;
       setFeedback({
         ok: isCorrect,
         msg: isCorrect
           ? `¡Correcto! 🎉 La respuesta era: ${current.correctAnswer}`
+          : serverFeedback
+          ? serverFeedback
           : `Incorrecto. La respuesta correcta es: ${current.correctAnswer}`,
       });
 
-      const nextIndex = currentIndex + 1;
-
-      if (nextIndex < items.length) {
-        setTimeout(() => {
-          setCurrentIndex(nextIndex);
-          setSelectedOption("");
-          setFeedback(null);
-          setStartTime(Date.now());
-        }, 1200); // pequeño delay para que vea el feedback
-      } else {
-        setTimeout(() => {
-          loadItems();
-        }, 1200);
-      }
+      const delay = isCorrect ? 1400 : 3200;
+      setAwaitingNext(true);
+      nextTimeoutRef.current = window.setTimeout(() => {
+        advanceToNext();
+      }, delay);
     } catch (_err) {
       setFeedback({
         ok: false,
@@ -474,7 +503,11 @@ const Play: React.FC = () => {
                     Aleatorio
                   </IonButton>
                 </div>
-                <h2>Ejercicio #{current.id}</h2>
+                {typeof current.id === "number" && current.id > 0 ? (
+                  <h2>Ejercicio #{current.id}</h2>
+                ) : (
+                  <h2>Ejercicio</h2>
+                )}
                 <p style={{ fontSize: 18, lineHeight: 1.5 }}>{current.stem}</p>
 
                 {current.options.length === 0 ? (
@@ -536,6 +569,13 @@ const Play: React.FC = () => {
                     }`}
                   >
                     {feedback.msg}
+                    {awaitingNext && (
+                      <div style={{ marginTop: 10 }}>
+                        <IonButton size="small" onClick={advanceToNext}>
+                          Continuar
+                        </IonButton>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
