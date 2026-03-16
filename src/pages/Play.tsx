@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import axios from "axios";
 import type { InputChangeEventDetail } from "@ionic/core";
 
 import {
@@ -8,13 +9,16 @@ import {
   IonTitle,
   IonContent,
   IonButton,
+  IonIcon,
   IonSpinner,
   IonText,
   IonToast,
   IonInput,
+  IonSkeletonText,
 } from "@ionic/react";
+import { checkmarkDoneOutline, refreshOutline, arrowBackOutline } from "ionicons/icons";
 import { useHistory, useLocation } from "react-router-dom";
-import { api, getDailyProgress, DailyProgress } from "../lib/api";
+import { api, getDailyProgress, getProgress, DailyProgress } from "../lib/api";
 import ProgressBar from "../components/ProgressBar"; 
 import { useSession } from "../store/session";
 
@@ -144,6 +148,7 @@ const Play: React.FC = () => {
   );
   const [startTime, setStartTime] = useState<number>(Date.now());
   const loadingRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   // 🔹 Estados para la barra de progreso / gamificación
   const [xp, setXp] = useState(0);
@@ -181,6 +186,12 @@ const Play: React.FC = () => {
     setStartTime(Date.now());
 
     try {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       const res = await api.get("/next-items", {
         params: {
           student_id: user.id,
@@ -188,6 +199,7 @@ const Play: React.FC = () => {
           k: 5,
           mode,
         },
+        signal: controller.signal,
       });
 
       const raw = Array.isArray(res.data) ? res.data : res.data.items ?? [];
@@ -208,28 +220,57 @@ const Play: React.FC = () => {
           message: `Error: ${res.data.error}`,
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      type AxiosResponseLike = { data?: { detail?: string } };
+      type AxiosErrorLike = {
+        response?: AxiosResponseLike;
+        message?: string;
+        name?: string;
+      };
+      const maybeAxiosError = err as AxiosErrorLike;
+      if (axios.isCancel(err)) {
+        // petición cancelada por el usuario (cambio de materia / recarga)
+        return;
+      }
+
       const msg =
-        err?.response?.data?.detail ||
-        err?.message ||
+        maybeAxiosError?.response?.data?.detail ||
+        maybeAxiosError?.message ||
         "Error al cargar ejercicios";
       setToast({ open: true, message: msg });
       setItems([]);
     } finally {
       setLoadingItems(false);
       loadingRef.current = false;
+      abortControllerRef.current = null;
     }
   }, [hydrated, user, subject, mode]);
+
+  const loadProgress = useCallback(async () => {
+    if (!hydrated || !user || user.role !== "student") return;
+    try {
+      const progress = await getProgress(user.id, subject);
+      setXp(progress.xp);
+      setLevel(progress.level);
+      setTotalAnswered(progress.total_attempts);
+      setTotalCorrect(progress.correct_attempts);
+      setCurrentStreak(progress.current_streak);
+      setBestStreak(progress.best_streak);
+    } catch {
+      // ignorar, no hay progreso guardado aún
+    }
+  }, [hydrated, user, subject]);
 
   useEffect(() => {
     if (!hydrated || !user || user.role !== "student") {
       return;
     }
-    getDailyProgress(user.id)
+    getDailyProgress(user.id, subject)
       .then((res) => setDaily(res))
       .catch(() => setDaily(null));
+    loadProgress();
     loadItems();
-  }, [hydrated, user, user?.role, subject, loadItems]);
+  }, [hydrated, user, user?.role, subject, loadItems, loadProgress]);
 
   async function handleAnswer() {
     if (!current || !selectedOption || !user || loading) return;
@@ -240,27 +281,8 @@ const Play: React.FC = () => {
     setLoading(true);
     setFeedback(null);
 
-    // 🔹 Actualizamos métricas locales (para la barra de progreso)
-    setTotalAnswered((prev) => prev + 1);
-
-    if (isCorrect) {
-      setTotalCorrect((prev) => prev + 1);
-
-      setCurrentStreak((prev) => {
-        const newStreak = prev + 1;
-        setBestStreak((best) => Math.max(best, newStreak));
-        return newStreak;
-      });
-
-      setXp((prev) => {
-        const gained = Math.round(10 * multiplier);
-        const newXp = prev + gained;
-        setLevel(1 + Math.floor(newXp / 100));
-        return newXp;
-      });
-    } else {
-      setCurrentStreak(0);
-    }
+    // 🔹 Dejamos que el servidor gestione XP, nivel y racha.
+    // Esto asegura que no se pierda al recargar o cambiar de sección.
 
     try {
       const { data } = await api.post("/attempts", {
@@ -270,7 +292,18 @@ const Play: React.FC = () => {
         response: selectedOption,
         time_ms: timeMs,
         hints_used: 0,
+        prompt: current.stem,
       });
+
+      const prog = data?.progress;
+      if (prog) {
+        setXp(prog.xp ?? 0);
+        setLevel(prog.level ?? 1);
+        setTotalAnswered(prog.total_attempts ?? 0);
+        setTotalCorrect(prog.correct_attempts ?? 0);
+        setCurrentStreak(prog.current_streak ?? 0);
+        setBestStreak(prog.best_streak ?? 0);
+      }
 
       const unlocked = (data?.achievements_unlocked as { title: string }[] | undefined) || [];
       if (unlocked.length) {
@@ -279,7 +312,8 @@ const Play: React.FC = () => {
           message: `Nuevo logro: ${unlocked.map((a) => a.title).join(", ")}`,
         });
       }
-      getDailyProgress(user.id)
+
+      getDailyProgress(user.id, subject)
         .then((res) => setDaily(res))
         .catch(() => setDaily(null));
 
@@ -347,34 +381,27 @@ const Play: React.FC = () => {
             />
 
             {daily && (
-              <div className="question-card" style={{ padding: 16 }}>
-                <p className="eyebrow">Meta diaria</p>
-                <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
+              <div className="daily-goal-card">
+                <div className="daily-goal-header">
+                  <p className="eyebrow">Meta diaria</p>
+                  <span className="stat-pill">Racha: {daily.streak_days} días</span>
+                </div>
+
+                <div className="daily-goal-body">
                   <strong>
                     {daily.attempts_today}/{daily.goal} ejercicios
                   </strong>
-                  <span className="stat-pill">Racha: {daily.streak_days} días</span>
                   <span className="stat-pill">Multiplicador: x{multiplier.toFixed(2)}</span>
                 </div>
-                <div
-                  style={{
-                    marginTop: 10,
-                    height: 10,
-                    width: "100%",
-                    background: "#edf2f7",
-                    borderRadius: 999,
-                    overflow: "hidden",
-                  }}
-                >
+
+                <div className="daily-goal-bar">
                   <div
+                    className="daily-goal-bar-fill"
                     style={{
                       width: `${Math.min(
                         (daily.attempts_today / daily.goal) * 100,
                         100
                       )}%`,
-                      height: "100%",
-                      background: "linear-gradient(90deg,#22c55e,#4ade80)",
-                      transition: "width 200ms ease",
                     }}
                   />
                 </div>
@@ -383,8 +410,26 @@ const Play: React.FC = () => {
 
             {loadingItems && (
               <div className="question-card">
-                <IonSpinner />
-                <p style={{ marginTop: 12 }}>Cargando ejercicios...</p>
+                <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+                  <IonSkeletonText animated style={{ width: 160, height: 20 }} />
+                  <IonSkeletonText animated style={{ width: 100, height: 20 }} />
+                </div>
+                <div style={{ marginTop: 18 }}>
+                  <IonSkeletonText animated style={{ width: "100%", height: 18 }} />
+                  <IonSkeletonText animated style={{ width: "100%", height: 18, marginTop: 10 }} />
+                  <IonSkeletonText animated style={{ width: "70%", height: 18, marginTop: 10 }} />
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 12,
+                    flexWrap: "wrap",
+                    marginTop: 20,
+                  }}
+                >
+                  <IonSkeletonText animated style={{ width: 120, height: 44 }} />
+                  <IonSkeletonText animated style={{ width: 120, height: 44 }} />
+                </div>
               </div>
             )}
 
@@ -461,9 +506,16 @@ const Play: React.FC = () => {
                 <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <IonButton
                     onClick={handleAnswer}
-                    disabled={loading || !selectedOption}
+                    disabled={loading || loadingItems || !selectedOption}
                   >
-                    {loading ? <IonSpinner /> : "Comprobar"}
+                    {loading ? (
+                      <IonSpinner />
+                    ) : (
+                      <>
+                        <IonIcon icon={checkmarkDoneOutline} slot="start" />
+                        Comprobar
+                      </>
+                    )}
                   </IonButton>
                   <IonButton
                     color="medium"
@@ -472,6 +524,7 @@ const Play: React.FC = () => {
                       await loadItems();
                     }}
                   >
+                    <IonIcon icon={refreshOutline} slot="start" />
                     Cambiar ejercicios
                   </IonButton>
                 </div>
@@ -494,6 +547,7 @@ const Play: React.FC = () => {
               color="medium"
               onClick={() => history.push("/")}
             >
+              <IonIcon icon={arrowBackOutline} slot="start" />
               Volver al inicio
             </IonButton>
           </div>

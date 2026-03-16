@@ -3,6 +3,7 @@ import {
   IonButton,
   IonContent,
   IonHeader,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -14,6 +15,7 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
+import { personAddOutline, arrowBackOutline } from "ionicons/icons";
 import { useHistory, Link } from "react-router-dom";
 import { registerUser } from "../lib/api";
 import { useSession } from "../store/session";
@@ -149,7 +151,14 @@ const Register: React.FC = () => {
                 expand="block"
                 disabled={loading || !form.email || !form.password}
               >
-                {loading ? "Creando..." : "Crear cuenta"}
+                {loading ? (
+                  "Creando..."
+                ) : (
+                  <>
+                    <IonIcon icon={personAddOutline} slot="start" />
+                    Crear cuenta
+                  </>
+                )}
               </IonButton>
             </form>
 
@@ -158,6 +167,7 @@ const Register: React.FC = () => {
             </IonText>
 
             <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
+              <IonIcon icon={arrowBackOutline} slot="start" />
               Volver
             </IonButton>
           </div>

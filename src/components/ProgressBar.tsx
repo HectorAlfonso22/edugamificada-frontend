@@ -1,4 +1,6 @@
 import React from "react";
+import { IonIcon } from "@ionic/react";
+import { rocketOutline, trophyOutline, flameOutline } from "ionicons/icons";
 
 type ProgressBarProps = {
   xp: number;
@@ -44,19 +46,28 @@ export default function ProgressBar({
         <div className="progress-card__stats">
           {accuracy !== undefined && (
             <div>
-              <span>🎯 Precisión</span>
+              <span>
+                <IonIcon icon={rocketOutline} />
+                Precisión
+              </span>
               <strong>{accuracy}%</strong>
             </div>
           )}
           {currentStreak !== undefined && (
             <div>
-              <span>🔥 Racha</span>
+              <span>
+                <IonIcon icon={flameOutline} />
+                Racha
+              </span>
               <strong>{currentStreak}</strong>
             </div>
           )}
           {bestStreak !== undefined && (
             <div>
-              <span>🏅 Mejor racha</span>
+              <span>
+                <IonIcon icon={trophyOutline} />
+                Mejor racha
+              </span>
               <strong>{bestStreak}</strong>
             </div>
           )}

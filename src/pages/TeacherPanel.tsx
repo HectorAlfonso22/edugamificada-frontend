@@ -3,6 +3,7 @@ import {
   IonButton,
   IonContent,
   IonHeader,
+  IonIcon,
   IonInput,
   IonItem,
   IonLabel,
@@ -17,6 +18,7 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
+import { arrowBackOutline, addCircleOutline, trashOutline, createOutline } from "ionicons/icons";
 import { useHistory } from "react-router-dom";
 import {
   createTeacherQuestion,
@@ -249,6 +251,7 @@ const TeacherPanel: React.FC = () => {
                     ))}
                   </IonList>
                   <IonButton expand="block" fill="outline" type="button" onClick={addOptionField}>
+                    <IonIcon icon={addCircleOutline} slot="start" />
                     Agregar opción
                   </IonButton>
                   {error && (
@@ -257,14 +260,23 @@ const TeacherPanel: React.FC = () => {
                     </IonText>
                   )}
                   <IonButton type="submit" expand="block" disabled={saving}>
-                    {saving
-                      ? "Guardando..."
-                      : editingId
-                      ? "Actualizar pregunta"
-                      : "Guardar pregunta"}
+                    {saving ? (
+                      "Guardando..."
+                    ) : editingId ? (
+                      <>
+                        <IonIcon icon={createOutline} slot="start" />
+                        Actualizar pregunta
+                      </>
+                    ) : (
+                      <>
+                        <IonIcon icon={createOutline} slot="start" />
+                        Guardar pregunta
+                      </>
+                    )}
                   </IonButton>
                   {editingId && (
                     <IonButton type="button" expand="block" fill="clear" color="medium" onClick={resetForm}>
+                      <IonIcon icon={arrowBackOutline} slot="start" />
                       Cancelar edición
                     </IonButton>
                   )}
@@ -295,6 +307,7 @@ const TeacherPanel: React.FC = () => {
                           </div>
                           <div style={{ display: "flex", gap: 8 }}>
                             <IonButton size="small" onClick={() => handleEdit(q)}>
+                              <IonIcon icon={createOutline} slot="start" />
                               Editar
                             </IonButton>
                             <IonButton
@@ -304,7 +317,14 @@ const TeacherPanel: React.FC = () => {
                               disabled={deletingId === q.id}
                               onClick={() => handleDelete(q.id)}
                             >
-                              {deletingId === q.id ? "Eliminando..." : "Eliminar"}
+                              {deletingId === q.id ? (
+                                "Eliminando..."
+                              ) : (
+                                <>
+                                  <IonIcon icon={trashOutline} slot="start" />
+                                  Eliminar
+                                </>
+                              )}
                             </IonButton>
                           </div>
                         </li>
@@ -316,6 +336,7 @@ const TeacherPanel: React.FC = () => {
             </div>
 
             <IonButton expand="block" onClick={() => history.push("/")}>
+              <IonIcon icon={arrowBackOutline} slot="start" />
               Volver al inicio
             </IonButton>
           </div>

@@ -3,10 +3,12 @@ import {
   IonButton,
   IonContent,
   IonHeader,
+  IonIcon,
   IonPage,
   IonSpinner,
   IonToolbar,
 } from "@ionic/react";
+import { barChartOutline, bookOutline, calculatorOutline } from "ionicons/icons";
 import { useHistory } from "react-router-dom";
 import { useSession } from "../store/session";
 import SelectAgeModal from "../components/SelectAgeModal";
@@ -42,11 +44,11 @@ export default function Home() {
   };
 
   const SubjectCard = ({
-    emoji,
+    icon,
     title,
     subject,
   }: {
-    emoji: string;
+    icon: string;
     title: string;
     subject: "matematica" | "castellano";
   }) => (
@@ -55,7 +57,7 @@ export default function Home() {
       routerLink={`/play?subject=${subject}`}
       fill="outline"
     >
-      <span>{emoji}</span>
+      <IonIcon icon={icon} className="subject-card__icon" />
       <strong>{title}</strong>
       <p className="eyebrow">Empezar lección</p>
     </IonButton>
@@ -114,13 +116,13 @@ export default function Home() {
                   <h2 className="section-title">Elige una materia para continuar</h2>
                 </div>
                 <div className="subject-grid">
-                  <SubjectCard emoji="🧮" title="Matemática" subject="matematica" />
-                  <SubjectCard emoji="📚" title="Castellano" subject="castellano" />
+                  <SubjectCard icon={calculatorOutline} title="Matemática" subject="matematica" />
+                  <SubjectCard icon={bookOutline} title="Castellano" subject="castellano" />
                   <button
                     className="subject-card"
                     onClick={() => history.push("/report")}
                   >
-                    <span>📈</span>
+                    <IonIcon icon={barChartOutline} className="subject-card__icon" />
                     <strong>Ver mi progreso</strong>
                     <p className="eyebrow">Revisa tus logros</p>
                   </button>
