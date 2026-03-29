@@ -27,6 +27,11 @@ type Subject = "matematica" | "castellano";
 type RawItem = {
   id: number | string;
   subject?: Subject;
+  unit_key?: unknown;
+  unit_name?: unknown;
+  evaluation_mode?: unknown;
+  accepted_answers?: unknown;
+  rubric?: unknown;
   prompt?: unknown;
   stem?: unknown;
   enunciado?: unknown;
@@ -46,6 +51,11 @@ type Item = {
   stem: string;
   options: string[];
   correctAnswer: string;
+  unitKey?: string;
+  unitName?: string;
+  evaluationMode?: string;
+  acceptedAnswers?: string[];
+  rubric?: string;
   reason?: string;
 };
 
@@ -108,6 +118,13 @@ function normalizeItem(raw: RawItem): Item {
     stem,
     options: opts,
     correctAnswer: correctValue,
+    unitKey: typeof raw.unit_key === "string" ? raw.unit_key : undefined,
+    unitName: typeof raw.unit_name === "string" ? raw.unit_name : undefined,
+    evaluationMode: typeof raw.evaluation_mode === "string" ? raw.evaluation_mode : undefined,
+    acceptedAnswers: Array.isArray(raw.accepted_answers)
+      ? raw.accepted_answers.map((value) => String(value ?? ""))
+      : [],
+    rubric: typeof raw.rubric === "string" ? raw.rubric : undefined,
   };
 }
 
@@ -115,22 +132,6 @@ function normalizeItem(raw: RawItem): Item {
  * Compara la opción elegida con la correcta.
  * Se hace comparación texto y numérica, ignorando mayúsculas/minúsculas.
  */
-function checkIsCorrect(item: Item, chosen: string): boolean {
-  if (!chosen) return false;
-
-  const given = chosen.trim().toLowerCase();
-  const correct = item.correctAnswer.trim().toLowerCase();
-
-  const givenNum = Number(given);
-  const correctNum = Number(correct);
-
-  if (!Number.isNaN(givenNum) && !Number.isNaN(correctNum)) {
-    return givenNum === correctNum;
-  }
-
-  return given === correct;
-}
-
 const Play: React.FC = () => {
   const location = useLocation();
   const history = useHistory();
@@ -305,9 +306,8 @@ const Play: React.FC = () => {
   };
 
   async function handleAnswer() {
-    if (!current || !selectedOption || !user || loading) return;
+    if (!current || !selectedOption || !user || loading || awaitingNext) return;
 
-    const isCorrect = checkIsCorrect(current, selectedOption);
     const timeMs = Date.now() - startTime;
 
     setLoading(true);
@@ -322,13 +322,18 @@ const Play: React.FC = () => {
       const { data } = await api.post("/attempts", {
         item_id: current.id,
         subject: current.subject || subject,
-        is_correct: isCorrect,
+        unit_key: current.unitKey,
         response: selectedOption,
         time_ms: timeMs,
         hints_used: 0,
         prompt: current.stem,
         correct_answer: current.correctAnswer,
+        options: current.options,
+        evaluation_mode: current.evaluationMode,
+        accepted_answers: current.acceptedAnswers,
+        rubric: current.rubric,
       });
+      const isCorrect = Boolean((data as { is_correct?: boolean }).is_correct);
 
       const prog = data?.progress;
       if (prog) {
@@ -363,11 +368,12 @@ const Play: React.FC = () => {
           : `Incorrecto. La respuesta correcta es: ${current.correctAnswer}`,
       });
 
-      const delay = isCorrect ? 1400 : 3200;
       setAwaitingNext(true);
-      nextTimeoutRef.current = window.setTimeout(() => {
-        advanceToNext();
-      }, delay);
+      if (isCorrect) {
+        nextTimeoutRef.current = window.setTimeout(() => {
+          advanceToNext();
+        }, 1400);
+      }
     } catch (_err) {
       setFeedback({
         ok: false,
@@ -476,6 +482,9 @@ const Play: React.FC = () => {
                   <span className="question-card__subject">
                     {current.subject === "matematica" ? "Matemática" : "Castellano"}
                   </span>
+                  {current.unitName && (
+                    <span className="reason-chip">{current.unitName}</span>
+                  )}
                   {current.reason && (
                     <span className="reason-chip">
                       {current.reason === "refuerzo" && "Refuerzo"}
@@ -539,7 +548,7 @@ const Play: React.FC = () => {
                 <div style={{ marginTop: 20, display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <IonButton
                     onClick={handleAnswer}
-                    disabled={loading || loadingItems || !selectedOption}
+                    disabled={loading || loadingItems || !selectedOption || awaitingNext}
                   >
                     {loading ? (
                       <IonSpinner />
@@ -572,7 +581,7 @@ const Play: React.FC = () => {
                     {awaitingNext && (
                       <div style={{ marginTop: 10 }}>
                         <IonButton size="small" onClick={advanceToNext}>
-                          Continuar
+                          Siguiente pregunta
                         </IonButton>
                       </div>
                     )}
