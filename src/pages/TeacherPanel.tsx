@@ -24,6 +24,7 @@ import {
   TeacherDashboard,
   TeacherNote,
   TeacherQuestion,
+  StudentError,
   UnitProgressRow,
   createTeacherAssignment,
   createTeacherNote,
@@ -62,7 +63,7 @@ export default function TeacherPanel() {
   const [students, setStudents] = useState<AuthUser[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState("");
   const [unitProgress, setUnitProgress] = useState<UnitProgressRow[]>([]);
-  const [errors, setErrors] = useState<{ prompt?: string | null; answer_text?: string | null; subject?: string | null }[]>([]);
+  const [errors, setErrors] = useState<StudentError[]>([]);
   const [questions, setQuestions] = useState<TeacherQuestion[]>([]);
   const [assignments, setAssignments] = useState<TeacherAssignment[]>([]);
   const [notes, setNotes] = useState<TeacherNote[]>([]);
@@ -97,6 +98,355 @@ export default function TeacherPanel() {
     () => students.find((student) => student.id === selectedStudentId) || null,
     [students, selectedStudentId]
   );
+  const maxActivity = Math.max(...(dashboard?.activity_last_7_days || []).map((item) => item.attempts), 1);
+  const topUnitsBySubject = useMemo(() => {
+    const items = dashboard?.units_summary || [];
+    return {
+      matematica: items.filter((item) => item.subject === "matematica").slice(0, 3),
+      castellano: items.filter((item) => item.subject === "castellano").slice(0, 3),
+    };
+  }, [dashboard]);
+  const reportDate = new Date().toLocaleDateString("es-PY", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+
+  const escapeHtml = (value?: string | null) =>
+    String(value || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+
+  const formatSubject = (subject?: string | null) => {
+    if (subject === "matematica") return "Matemática";
+    if (subject === "castellano") return "Castellano";
+    return subject || "Materia";
+  };
+
+  const formatPercent = (value?: number | null) => `${Math.round((value || 0) * 100)}%`;
+
+  const formatDateValue = (value?: string | null) =>
+    value ? new Date(value).toLocaleDateString("es-PY") : "Sin fecha";
+
+  const generateReportHtml = () => {
+    const reportStudentName = selectedStudent?.display_name || selectedStudent?.email || "Sin selección";
+    const activeAssignments = assignments.filter((item) => item.status === "active");
+    const recommendations = dashboard?.recommendations || [];
+    const summaryCards = [
+      { label: "Alumno", value: reportStudentName },
+      { label: "Unidades registradas", value: String(unitProgress.length) },
+      { label: "Errores recientes", value: String(errors.length) },
+      { label: "Asignaciones activas", value: String(activeAssignments.length) },
+    ];
+
+    return `<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reporte - ${escapeHtml(reportStudentName)}</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #0f172a;
+        --muted: #64748b;
+        --line: #dbe2ea;
+        --surface: #ffffff;
+        --soft: #f8fafc;
+        --accent: #16a34a;
+        --accent-soft: #dcfce7;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        color: var(--ink);
+        background: #eef4f7;
+        line-height: 1.45;
+      }
+      .report {
+        width: min(980px, calc(100% - 32px));
+        margin: 24px auto;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 28px;
+      }
+      .cover {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        padding-bottom: 18px;
+        border-bottom: 2px solid var(--line);
+      }
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: .08em;
+        font-size: 12px;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 34px;
+        line-height: 1.1;
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 20px;
+      }
+      p { margin: 0; }
+      .badges {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 240px;
+      }
+      .badge {
+        border: 1px solid var(--line);
+        background: var(--soft);
+        border-radius: 999px;
+        padding: 10px 14px;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        gap: 12px;
+        margin-top: 20px;
+      }
+      .summary-card {
+        border: 1px solid var(--line);
+        background: var(--soft);
+        border-radius: 16px;
+        padding: 14px;
+      }
+      .summary-card strong {
+        display: block;
+        font-size: 24px;
+        margin-top: 6px;
+      }
+      .section {
+        margin-top: 26px;
+        page-break-inside: auto;
+      }
+      .section-title {
+        font-size: 18px;
+        margin: 0 0 12px;
+      }
+      .recommendations {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .recommendation {
+        border-left: 4px solid var(--accent);
+        background: var(--soft);
+        border-radius: 14px;
+        padding: 14px;
+      }
+      .units {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 12px;
+      }
+      .unit, .list-item {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 14px;
+        padding: 14px;
+        page-break-inside: avoid;
+      }
+      .unit span, .list-item span {
+        display: block;
+        color: var(--muted);
+        margin-top: 4px;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .empty {
+        border: 1px dashed var(--line);
+        background: var(--soft);
+        border-radius: 14px;
+        padding: 14px;
+        color: var(--muted);
+      }
+      .footer {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      @media print {
+        @page { size: A4; margin: 14mm 12mm; }
+        body { background: #fff; }
+        .report {
+          width: 100%;
+          margin: 0;
+          border: none;
+          border-radius: 0;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="report">
+      <section class="cover">
+        <div>
+          <p class="eyebrow">EduGamificada</p>
+          <h1>Informe pedagógico del alumno</h1>
+          <p>Reporte consolidado de seguimiento docente con progreso por unidades, errores observados, asignaciones y notas.</p>
+        </div>
+        <div class="badges">
+          <div class="badge">Fecha: ${escapeHtml(reportDate)}</div>
+          <div class="badge">Docente: ${escapeHtml(user?.display_name || user?.email || "Profesor")}</div>
+        </div>
+      </section>
+
+      <section class="summary">
+        ${summaryCards
+          .map(
+            (item) => `<article class="summary-card">
+              <p class="eyebrow">${escapeHtml(item.label)}</p>
+              <strong>${escapeHtml(item.value)}</strong>
+            </article>`
+          )
+          .join("")}
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Resumen ejecutivo</h2>
+        <div class="recommendations">
+          ${
+            recommendations.length
+              ? recommendations.map((item) => `<article class="recommendation">${escapeHtml(item)}</article>`).join("")
+              : `<div class="empty">No hay recomendaciones disponibles para este alumno.</div>`
+          }
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Progreso por unidades</h2>
+        <div class="units">
+          ${
+            unitProgress.length
+              ? unitProgress
+                  .map(
+                    (item) => `<article class="unit">
+                      <strong>${escapeHtml(item.unit_name)}</strong>
+                      <span>${escapeHtml(formatSubject(item.subject))}</span>
+                      <span>Intentos: ${item.total_attempts}</span>
+                      <span>Precisión: ${escapeHtml(formatPercent(item.accuracy))}</span>
+                      <span>Dominio: ${escapeHtml(formatPercent(item.p_mastery))}</span>
+                      <span>Estado: ${escapeHtml(item.status)}</span>
+                    </article>`
+                  )
+                  .join("")
+              : `<div class="empty">No hay progreso por unidades registrado.</div>`
+          }
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Errores recientes a revisar</h2>
+        <div class="list">
+          ${
+            errors.length
+              ? errors
+                  .map(
+                    (item) => `<article class="list-item">
+                      <strong>${escapeHtml(formatSubject(item.subject))}</strong>
+                      <span>Fecha: ${escapeHtml(formatDateValue(item.created_at))}</span>
+                      <p>${escapeHtml(item.prompt || "Sin enunciado")}</p>
+                      <span>Respuesta del alumno: ${escapeHtml(item.answer_text || "sin respuesta")}</span>
+                    </article>`
+                  )
+                  .join("")
+              : `<div class="empty">Sin errores recientes registrados.</div>`
+          }
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Asignaciones activas</h2>
+        <div class="list">
+          ${
+            activeAssignments.length
+              ? activeAssignments
+                  .map(
+                    (item) => `<article class="list-item">
+                      <strong>${escapeHtml(item.title)}</strong>
+                      <span>${escapeHtml(formatSubject(item.subject))} · ${escapeHtml(item.unit_name)}</span>
+                      <span>Avance: ${item.completed_attempts}/${item.target_attempts}</span>
+                      <span>Dificultad: ${escapeHtml(item.difficulty || "No indicada")}</span>
+                      <span>Notas: ${escapeHtml(item.notes || "Sin notas")}</span>
+                    </article>`
+                  )
+                  .join("")
+              : `<div class="empty">No hay asignaciones activas.</div>`
+          }
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 class="section-title">Observaciones del docente</h2>
+        <div class="list">
+          ${
+            notes.length
+              ? notes
+                  .map(
+                    (item) => `<article class="list-item">
+                      <strong>${escapeHtml(formatDateValue(item.created_at))}</strong>
+                      <p>${escapeHtml(item.note)}</p>
+                    </article>`
+                  )
+                  .join("")
+              : `<div class="empty">Sin notas registradas.</div>`
+          }
+        </div>
+      </section>
+
+      <footer class="footer">
+        <span>EduGamificada · Reporte generado automáticamente</span>
+        <span>Alumno: ${escapeHtml(reportStudentName)}</span>
+      </footer>
+    </main>
+  </body>
+</html>`;
+  };
+
+  const exportReport = () => {
+    if (!selectedStudent) {
+      setError("Selecciona un alumno para generar el reporte.");
+      return;
+    }
+    const blob = new Blob([generateReportHtml()], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const safeName = (selectedStudent.display_name || selectedStudent.email || "alumno")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    link.href = url;
+    link.download = `reporte-${safeName || "alumno"}-${reportDate.replace(/\//g, "-")}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const refreshAll = async (studentId?: string) => {
     setLoading(true);
@@ -241,8 +591,8 @@ export default function TeacherPanel() {
                 <IonButton fill="outline" onClick={() => refreshAll()}>
                   <IonIcon icon={refreshOutline} slot="start" />Actualizar
                 </IonButton>
-                <IonButton fill="outline" onClick={() => window.print()}>
-                  <IonIcon icon={printOutline} slot="start" />Exportar
+                <IonButton fill="outline" onClick={exportReport}>
+                  <IonIcon icon={printOutline} slot="start" />Generar reporte
                 </IonButton>
               </div>
             </section>
@@ -265,6 +615,71 @@ export default function TeacherPanel() {
                   {(dashboard?.recommendations || []).map((item, index) => (
                     <div key={index} className="weak-item">{item}</div>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="teacher-grid">
+              <div className="teacher-card teacher-card--wide">
+                <h3>Actividad de los últimos 7 días</h3>
+                <div className="chart-bars">
+                  {(dashboard?.activity_last_7_days || []).map((item) => (
+                    <div key={item.date} className="chart-bars__item">
+                      <div
+                        className="chart-bars__bar"
+                        style={{ height: `${Math.max(18, (item.attempts / maxActivity) * 180)}px` }}
+                        title={`${item.date}: ${item.attempts} intentos`}
+                      />
+                      <strong>{item.attempts}</strong>
+                      <span>{item.date.slice(5)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="teacher-card">
+                <h3>Unidades más sensibles del grupo</h3>
+                <div className="chart-subjects">
+                  <div className="chart-subjects__col">
+                    <p className="eyebrow">Matemática</p>
+                    <div className="chart-list">
+                      {topUnitsBySubject.matematica.map((item) => (
+                        <div key={`${item.subject}-${item.unit_key}`} className="chart-list__row">
+                          <div className="chart-list__meta">
+                            <strong>{item.unit_name}</strong>
+                            <span>{item.students} alumnos</span>
+                          </div>
+                          <div className="chart-list__track">
+                            <div
+                              className="chart-list__fill"
+                              style={{ width: `${Math.max(8, item.mastery_avg * 100)}%` }}
+                            />
+                          </div>
+                          <strong className="chart-list__value">{Math.round(item.mastery_avg * 100)}%</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="chart-subjects__col">
+                    <p className="eyebrow">Castellano</p>
+                    <div className="chart-list">
+                      {topUnitsBySubject.castellano.map((item) => (
+                        <div key={`${item.subject}-${item.unit_key}`} className="chart-list__row">
+                          <div className="chart-list__meta">
+                            <strong>{item.unit_name}</strong>
+                            <span>{item.students} alumnos</span>
+                          </div>
+                          <div className="chart-list__track">
+                            <div
+                              className="chart-list__fill"
+                              style={{ width: `${Math.max(8, item.mastery_avg * 100)}%` }}
+                            />
+                          </div>
+                          <strong className="chart-list__value">{Math.round(item.mastery_avg * 100)}%</strong>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -296,9 +711,12 @@ export default function TeacherPanel() {
                 <h3>Progreso por unidades</h3>
                 <div className="weak-list">
                   {unitProgress.map((item) => (
-                    <div key={`${item.subject}-${item.unit_key}`} className="weak-item">
-                      <strong>{item.unit_name}</strong>
-                      <span>{Math.round(item.p_mastery * 100)}% {item.status}</span>
+                    <div key={`${item.subject}-${item.unit_key}`} className="weak-item weak-item--stacked">
+                      <div className="weak-item__meta">
+                        <strong>{item.unit_name}</strong>
+                        <span>{item.subject}</span>
+                      </div>
+                      <span className="weak-item__value">{Math.round(item.p_mastery * 100)}% {item.status}</span>
                     </div>
                   ))}
                 </div>
@@ -313,6 +731,95 @@ export default function TeacherPanel() {
                       <span style={{ color: "var(--edu-muted)" }}>Respuesta: {item.answer_text || "sin respuesta"}</span>
                     </div>
                   ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="teacher-card teacher-card--printable">
+              <h3>Resumen del alumno</h3>
+              <div className="print-report">
+                <div className="print-report__cover">
+                  <div>
+                    <p className="eyebrow">EduGamificada</p>
+                    <h2>Informe pedagógico del alumno</h2>
+                    <p>Documento de seguimiento docente con foco en progreso, refuerzo y observaciones.</p>
+                  </div>
+                  <div className="print-report__badge-group">
+                    <div className="stat-pill">Fecha: {reportDate}</div>
+                    <div className="stat-pill">Docente: {user?.display_name || user?.email || "Profesor"}</div>
+                  </div>
+                </div>
+                <div className="print-report__header">
+                  <div>
+                    <p className="eyebrow">Alumno</p>
+                    <strong>{selectedStudent?.display_name || selectedStudent?.email || "Sin selección"}</strong>
+                  </div>
+                  <div>
+                    <p className="eyebrow">Unidades registradas</p>
+                    <strong>{unitProgress.length}</strong>
+                  </div>
+                  <div>
+                    <p className="eyebrow">Asignaciones activas</p>
+                    <strong>{assignments.filter((item) => item.status === "active").length}</strong>
+                  </div>
+                </div>
+                <div className="print-report__section">
+                  <h4>Resumen ejecutivo</h4>
+                  <div className="print-report__summary">
+                    {(dashboard?.recommendations || []).slice(0, 4).map((item, index) => (
+                      <div key={index} className="print-report__summary-item">{item}</div>
+                    ))}
+                  </div>
+                </div>
+                <div className="print-report__section">
+                  <h4>Progreso por unidades</h4>
+                  <div className="print-report__grid">
+                    {unitProgress.map((item) => (
+                      <div key={`${item.subject}-${item.unit_key}`} className="print-report__unit">
+                        <strong>{item.unit_name}</strong>
+                        <span>{item.subject}</span>
+                        <span>Precisión: {Math.round(item.accuracy * 100)}%</span>
+                        <span>Dominio: {Math.round(item.p_mastery * 100)}%</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="print-report__section">
+                  <h4>Errores recientes a revisar</h4>
+                  <div className="print-report__list">
+                    {errors.map((item, index) => (
+                      <div key={index} className="print-report__list-item">
+                        <strong>{item.subject || "Materia"}</strong>
+                        <p>{item.prompt || "Sin enunciado"}</p>
+                        <span>Respuesta del alumno: {item.answer_text || "sin respuesta"}</span>
+                      </div>
+                    ))}
+                    {!errors.length && <p>Sin errores recientes registrados.</p>}
+                  </div>
+                </div>
+                <div className="print-report__section">
+                  <h4>Asignaciones activas</h4>
+                  <div className="print-report__list">
+                    {assignments.filter((item) => item.status === "active").map((item) => (
+                      <div key={item.id} className="print-report__list-item">
+                        <strong>{item.title}</strong>
+                        <span>{item.unit_name} · {item.completed_attempts}/{item.target_attempts}</span>
+                      </div>
+                    ))}
+                    {!assignments.filter((item) => item.status === "active").length && <p>No hay asignaciones activas.</p>}
+                  </div>
+                </div>
+                <div className="print-report__section">
+                  <h4>Observaciones del docente</h4>
+                  <div className="print-report__list">
+                    {notes.map((item) => (
+                      <div key={item.id} className="print-report__list-item">
+                        <strong>{item.created_at ? new Date(item.created_at).toLocaleDateString("es-PY") : "Nota"}</strong>
+                        <p>{item.note}</p>
+                      </div>
+                    ))}
+                  </div>
+                  {!notes.length && <p>Sin notas registradas.</p>}
                 </div>
               </div>
             </div>
