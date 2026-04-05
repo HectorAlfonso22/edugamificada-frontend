@@ -25,6 +25,7 @@ import {
   DailyProgress,
 } from "../lib/api";
 import ProgressBar from "../components/ProgressBar"; 
+import StudentMenu from "../components/StudentMenu";
 import { useSession } from "../store/session";
 
 type Subject = "matematica" | "castellano";
@@ -434,6 +435,7 @@ const Play: React.FC = () => {
           </div>
         ) : (
           <div className="app-shell question-layout">
+            <StudentMenu />
             <ProgressBar
               xp={xp}
               level={level}

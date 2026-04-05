@@ -8,6 +8,9 @@ import Report from "./pages/Report";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import TeacherPanel from "./pages/TeacherPanel";
+import Profile from "./pages/Profile";
+import Social from "./pages/Social";
+import PlaySelect from "./pages/PlaySelect";
 
 import "@ionic/react/css/core.css";
 import "@ionic/react/css/normalize.css";
@@ -32,7 +35,10 @@ export default function App() {
           <Route exact path="/login" component={Login} />
           <Route exact path="/register" component={Register} />
           <Route exact path="/play" component={Play} />
+          <Route exact path="/play-select" component={PlaySelect} />
           <Route exact path="/report" component={Report} />
+          <Route exact path="/profile" component={Profile} />
+          <Route exact path="/social" component={Social} />
           <Route exact path="/teacher" component={TeacherPanel} />
           <Redirect to="/" />
         </IonRouterOutlet>

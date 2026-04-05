@@ -26,6 +26,7 @@ import {
 } from "../lib/api";
 import { useSession } from "../store/session";
 import { useHistory } from "react-router-dom";
+import StudentMenu from "../components/StudentMenu";
 
 type ReportData = {
   attempts: number;
@@ -241,6 +242,7 @@ export default function Report() {
           </div>
         ) : (
           <div className="app-shell">
+            {user.role === "student" && <StudentMenu />}
             <section className="hero-card">
               <div>
                 <p className="eyebrow">Resumen general</p>

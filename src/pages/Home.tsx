@@ -8,10 +8,11 @@ import {
   IonSpinner,
   IonToolbar,
 } from "@ionic/react";
-import { barChartOutline, bookOutline, calculatorOutline } from "ionicons/icons";
+import { barChartOutline, bookOutline, calculatorOutline, personCircleOutline } from "ionicons/icons";
 import { useHistory } from "react-router-dom";
 import { useSession } from "../store/session";
 import SelectAgeModal from "../components/SelectAgeModal";
+import StudentMenu from "../components/StudentMenu";
 import { updateStudentAge } from "../lib/api";
 
 export default function Home() {
@@ -77,6 +78,7 @@ export default function Home() {
           </div>
         ) : (
           <div className="app-shell">
+            {user?.role === "student" && <StudentMenu />}
             <section className="hero-card">
               <div>
                 <p className="eyebrow">
@@ -125,6 +127,14 @@ export default function Home() {
                     <IonIcon icon={barChartOutline} className="subject-card__icon" />
                     <strong>Ver mi progreso</strong>
                     <p className="eyebrow">Revisa tus logros</p>
+                  </button>
+                  <button
+                    className="subject-card"
+                    onClick={() => history.push("/profile")}
+                  >
+                    <IonIcon icon={personCircleOutline} className="subject-card__icon" />
+                    <strong>Mi perfil</strong>
+                    <p className="eyebrow">Amigos, insignias y rachas</p>
                   </button>
                 </div>
               </>

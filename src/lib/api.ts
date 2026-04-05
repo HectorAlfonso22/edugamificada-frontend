@@ -189,6 +189,48 @@ export type StudentError = {
   prompt?: string | null;
 };
 
+export type StudentProfile = {
+  user: AuthUser;
+  profile: {
+    avatar?: string | null;
+    friend_code?: string | null;
+    bio?: string | null;
+    is_self: boolean;
+    is_friend: boolean;
+    achievements_count: number;
+    shared_streaks_count: number;
+  };
+};
+
+export type FriendRequest = {
+  id: number;
+  requester_id: string;
+  display_name: string;
+  avatar?: string | null;
+  friend_code?: string | null;
+  created_at?: string | null;
+};
+
+export type FriendItem = {
+  id: number;
+  friend_id: string;
+  friend_name: string;
+  avatar?: string | null;
+  friend_code?: string | null;
+  created_at?: string | null;
+};
+
+export type SharedStreak = {
+  id: number;
+  title: string;
+  friend_id: string;
+  friend_name: string;
+  friend_avatar?: string | null;
+  current_streak: number;
+  best_streak: number;
+  created_at?: string | null;
+};
+
 export const setAuthToken = (token?: string | null) => {
   if (token) {
     api.defaults.headers.common.Authorization = `Bearer ${token}`;
@@ -221,6 +263,56 @@ export async function updateStudentAge(age: number) {
     age,
   });
   return data.user;
+}
+
+export async function getMyProfile() {
+  const { data } = await api.get<StudentProfile>("/students/me/profile");
+  return data;
+}
+
+export async function updateMyProfile(payload: { display_name?: string; avatar?: string; bio?: string }) {
+  const { data } = await api.put<StudentProfile>("/students/me/profile", payload);
+  return data;
+}
+
+export async function getStudentProfile(student_id: string) {
+  const { data } = await api.get<StudentProfile>(`/students/${student_id}/profile`);
+  return data;
+}
+
+export async function listMyFriendRequests() {
+  const { data } = await api.get<{ requests: FriendRequest[] }>("/students/me/friend-requests");
+  return data.requests;
+}
+
+export async function createFriendRequest(friend_code: string) {
+  const { data } = await api.post("/students/me/friend-requests", { friend_code });
+  return data;
+}
+
+export async function acceptFriendRequest(request_id: number) {
+  const { data } = await api.post(`/students/me/friend-requests/${request_id}/accept`);
+  return data;
+}
+
+export async function rejectFriendRequest(request_id: number) {
+  const { data } = await api.post(`/students/me/friend-requests/${request_id}/reject`);
+  return data;
+}
+
+export async function listMyFriends() {
+  const { data } = await api.get<{ friends: FriendItem[] }>("/students/me/friends");
+  return data.friends;
+}
+
+export async function listMySharedStreaks() {
+  const { data } = await api.get<{ streaks: SharedStreak[] }>("/students/me/shared-streaks");
+  return data.streaks;
+}
+
+export async function createSharedStreak(payload: { friend_id: string; title?: string }) {
+  const { data } = await api.post<{ streak: SharedStreak }>("/students/me/shared-streaks", payload);
+  return data.streak;
 }
 
 export async function createTeacherQuestion(payload: CustomQuestionPayload) {
