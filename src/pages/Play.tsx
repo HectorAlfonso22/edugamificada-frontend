@@ -18,7 +18,12 @@ import {
 } from "@ionic/react";
 import { checkmarkDoneOutline, refreshOutline, arrowBackOutline } from "ionicons/icons";
 import { useHistory, useLocation } from "react-router-dom";
-import { api, getDailyProgress, getProgress, DailyProgress } from "../lib/api";
+import {
+  api,
+  getDailyProgress,
+  getProgress,
+  DailyProgress,
+} from "../lib/api";
 import ProgressBar from "../components/ProgressBar"; 
 import { useSession } from "../store/session";
 
@@ -346,10 +351,32 @@ const Play: React.FC = () => {
       }
 
       const unlocked = (data?.achievements_unlocked as { title: string }[] | undefined) || [];
+      const unitProgress = data?.unit_progress as
+        | { unit_name?: string; previous_p_mastery?: number; p_mastery?: number }
+        | undefined;
+      const milestone =
+        isCorrect && unitProgress
+          ? [0.5, 0.8, 0.999].find((threshold) => {
+              const previous = Number(unitProgress.previous_p_mastery ?? 0);
+              const currentValue = Number(unitProgress.p_mastery ?? 0);
+              return previous < threshold && currentValue >= threshold;
+            })
+          : undefined;
+      const toastMessages: string[] = [];
+      if (milestone) {
+        const label =
+          milestone >= 0.999 ? "100%" : milestone >= 0.8 ? "80%" : "50%";
+        toastMessages.push(
+          `${unitProgress?.unit_name || "Esta unidad"} llegó al ${label} de dominio`
+        );
+      }
       if (unlocked.length) {
+        toastMessages.push(`Nuevo logro: ${unlocked.map((a) => a.title).join(", ")}`);
+      }
+      if (toastMessages.length) {
         setToast({
           open: true,
-          message: `Nuevo logro: ${unlocked.map((a) => a.title).join(", ")}`,
+          message: toastMessages.join(" · "),
         });
       }
 
@@ -524,7 +551,7 @@ const Play: React.FC = () => {
                     <IonInput
                       placeholder="Escribe tu respuesta"
                       value={selectedOption}
-                      onIonChange={(e: CustomEvent<InputChangeEventDetail>) =>
+                      onIonInput={(e: CustomEvent<InputChangeEventDetail>) =>
                         setSelectedOption(e.detail.value ?? "")
                       }
                     />
@@ -614,3 +641,4 @@ const Play: React.FC = () => {
 };
 
 export default Play;
+

@@ -1,14 +1,29 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   IonButton,
   IonContent,
   IonHeader,
+  IonIcon,
   IonPage,
   IonSpinner,
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
-import { api, getReportSummary, getProgress, listStudents, AuthUser, getDailyProgress } from "../lib/api";
+import { calendarClearOutline, checkmarkCircleOutline, flameOutline, ribbonOutline, starOutline, trophyOutline } from "ionicons/icons";
+import {
+  api,
+  getAchievements,
+  getDailyProgress,
+  getProgress,
+  getReportSummary,
+  getStudentMissions,
+  getStudentUnitProgressForUser,
+  listStudents,
+  Achievement,
+  AuthUser,
+  StudentMission,
+  UnitProgressRow,
+} from "../lib/api";
 import { useSession } from "../store/session";
 import { useHistory } from "react-router-dom";
 
@@ -23,6 +38,34 @@ type SummaryPayload = {
   overview?: string;
   strengths?: string[];
   focus?: string[];
+};
+
+type BadgeMeta = {
+  title: string;
+  description: string;
+  icon: string;
+  tone: "orange" | "green" | "blue" | "gold" | "teal";
+};
+
+const ACHIEVEMENT_META: Record<string, BadgeMeta> = {
+  streak_5: {
+    title: "Racha 5",
+    description: "Alcanza 5 respuestas correctas seguidas.",
+    icon: flameOutline,
+    tone: "orange",
+  },
+  accuracy_80: {
+    title: "Precisión 80%",
+    description: "Mantiene una precisión general igual o superior al 80%.",
+    icon: trophyOutline,
+    tone: "green",
+  },
+  daily_goal: {
+    title: "Meta diaria",
+    description: "Completa la meta diaria de ejercicios.",
+    icon: calendarClearOutline,
+    tone: "blue",
+  },
 };
 
 export default function Report() {
@@ -40,6 +83,9 @@ export default function Report() {
     streak_days: number;
     history: { date: string; attempts: number }[];
   } | null>(null);
+  const [unitProgress, setUnitProgress] = useState<UnitProgressRow[]>([]);
+  const [missions, setMissions] = useState<StudentMission[]>([]);
+  const [achievements, setAchievements] = useState<Achievement[]>([]);
   const history = useHistory();
 
   useEffect(() => {
@@ -92,12 +138,29 @@ export default function Report() {
     getDailyProgress(target.id)
       .then(setDaily)
       .catch(() => setDaily(null));
+
+    Promise.all([
+      getStudentUnitProgressForUser(target.id),
+      getStudentMissions(target.id, "matematica"),
+      getStudentMissions(target.id, "castellano"),
+      getAchievements(target.id),
+    ])
+      .then(([units, mathMissions, languageMissions, unlocked]) => {
+        setUnitProgress(units);
+        setMissions([...mathMissions, ...languageMissions]);
+        setAchievements(unlocked);
+      })
+      .catch(() => {
+        setUnitProgress([]);
+        setMissions([]);
+        setAchievements([]);
+      });
   }, [user, selectedStudent, students]);
 
   const accuracyPercent = Math.round((data?.accuracy || 0) * 100);
   const avgTime = Math.round((data?.time_avg_ms || 0) / 1000);
   const weakSkills = data?.weak_skills || [];
-  // Fusiona habilidades débiles con los focos sugeridos (evita duplicados)
+  // Fusiona habilidades dÃƒÂ©biles con los focos sugeridos (evita duplicados)
   const focusRaw = summary?.focus || [];
   const focusSet = new Map<string, number | null>();
   weakSkills.forEach((w) => focusSet.set(w.name.toLowerCase(), w.p));
@@ -113,6 +176,55 @@ export default function Report() {
       key,
     p,
   }));
+  const unlockedCodes = useMemo(() => new Set(achievements.map((item) => item.code)), [achievements]);
+  const unlockedBadges = useMemo(
+    () =>
+      achievements.map((achievement) => ({
+        code: achievement.code,
+        title: ACHIEVEMENT_META[achievement.code]?.title || achievement.title,
+        description: ACHIEVEMENT_META[achievement.code]?.description || achievement.description,
+        icon: ACHIEVEMENT_META[achievement.code]?.icon || ribbonOutline,
+        tone: ACHIEVEMENT_META[achievement.code]?.tone || "gold",
+        earned_at: achievement.earned_at || null,
+      })),
+    [achievements]
+  );
+  const upcomingBadges = useMemo(() => {
+    const staticLocked = Object.entries(ACHIEVEMENT_META)
+      .filter(([code]) => !unlockedCodes.has(code))
+      .map(([code, meta]) => ({
+        code,
+        title: meta.title,
+        description: meta.description,
+        icon: meta.icon,
+        tone: meta.tone,
+      }));
+    const unitLocked = unitProgress.flatMap((unit) => {
+      const items = [];
+      const progressCode = `unit_progress_${unit.subject}_${unit.unit_key}`;
+      const masteryCode = `unit_mastery_${unit.subject}_${unit.unit_key}`;
+      if (!unlockedCodes.has(progressCode) && unit.p_mastery < 0.55) {
+        items.push({
+          code: progressCode,
+          title: `Avance en ${unit.unit_name}`,
+          description: `Lleva ${unit.unit_name} al menos al 50% de dominio.`,
+          icon: checkmarkCircleOutline,
+          tone: "teal" as const,
+        });
+      }
+      if (!unlockedCodes.has(masteryCode) && unit.p_mastery < 0.8) {
+        items.push({
+          code: masteryCode,
+          title: `Dominio de ${unit.unit_name}`,
+          description: `Alcanza un dominio alto en ${unit.unit_name}.`,
+          icon: starOutline,
+          tone: "gold" as const,
+        });
+      }
+      return items;
+    });
+    return [...staticLocked, ...unitLocked].slice(0, 8);
+  }, [unitProgress, unlockedCodes]);
 
   return (
     <IonPage>
@@ -141,7 +253,7 @@ export default function Report() {
                 </div>
                 {daily && (
                   <div className="stat-pill" style={{ marginTop: 8 }}>
-                    Meta diaria: {daily.attempts_today}/{daily.goal} | Racha: {daily.streak_days} días
+                    Meta diaria: {daily.attempts_today}/{daily.goal} | Racha: {daily.streak_days} dÃƒÂ­as
                   </div>
                 )}
                 {user.role === "teacher" && students.length > 0 && (
@@ -224,6 +336,82 @@ export default function Report() {
                 </div>
 
                 <div className="question-card">
+                  <h2>Mapa por unidades</h2>
+                  <div className="weak-list">
+                    {unitProgress.map((item) => (
+                      <div key={`${item.subject}-${item.unit_key}`} className="weak-item weak-item--stacked">
+                        <div className="weak-item__meta">
+                          <strong>{item.unit_name}</strong>
+                          <span>{item.subject}</span>
+                        </div>
+                        <span className="weak-item__value">{Math.round(item.p_mastery * 100)}% {item.status}</span>
+                      </div>
+                    ))}
+                    {!unitProgress.length && (
+                      <div className="weak-item">Aún no hay progreso por unidades registrado.</div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="question-card">
+                  <h2>Misiones activas</h2>
+                  <div className="mission-list">
+                    {missions.map((mission) => {
+                      const progressPct =
+                        mission.metric === "mastery"
+                          ? Math.min((mission.progress / Math.max(mission.target, 0.0001)) * 100, 100)
+                          : Math.min((mission.progress / Math.max(mission.target, 1)) * 100, 100);
+                      return (
+                        <div key={`${mission.subject}-${mission.code}`} className="mission-item">
+                          <div className="mission-item__head">
+                            <strong>{mission.title}</strong>
+                            <span className="reason-chip">{mission.subject}</span>
+                          </div>
+                          <p>{mission.description}</p>
+                          <div className="daily-goal-bar">
+                            <div className="daily-goal-bar-fill" style={{ width: `${progressPct}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {!missions.length && <div className="weak-item">No hay misiones disponibles por ahora.</div>}
+                  </div>
+                                </div>
+
+                <div className="question-card">
+                  <h2>Insignias conseguidas</h2>
+                  <div className="badge-grid">
+                    {unlockedBadges.map((badge) => (
+                      <div key={badge.code} className={`badge-card badge-card--${badge.tone}`}>
+                        <div className="badge-card__icon">
+                          <IonIcon icon={badge.icon} />
+                        </div>
+                        <strong>{badge.title}</strong>
+                        <p>{badge.description}</p>
+                        <span>{badge.earned_at ? `Desbloqueada: ${new Date(badge.earned_at).toLocaleDateString("es-PY")}` : "Desbloqueada"}</span>
+                      </div>
+                    ))}
+                    {!unlockedBadges.length && <div className="weak-item">Todavía no hay insignias desbloqueadas.</div>}
+                  </div>
+                  <div style={{ marginTop: 18 }}>
+                    <p className="eyebrow">Próximas insignias</p>
+                    <div className="badge-grid">
+                      {upcomingBadges.map((badge) => (
+                        <div key={badge.code} className={`badge-card badge-card--locked badge-card--${badge.tone}`}>
+                          <div className="badge-card__icon">
+                            <IonIcon icon={badge.icon} />
+                          </div>
+                          <strong>{badge.title}</strong>
+                          <p>{badge.description}</p>
+                          <span>Por conseguir</span>
+                        </div>
+                      ))}
+                      {!upcomingBadges.length && <div className="weak-item">No hay insignias pendientes por mostrar.</div>}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="question-card">
                   <h2>Resumen inteligente</h2>
                   {loadingSummary ? (
                     <IonSpinner />
@@ -244,7 +432,7 @@ export default function Report() {
                       ) : null}
                       {nextStepsDetailed.length ? (
                         <div style={{ marginTop: 12 }}>
-                          <p className="eyebrow">Próximos pasos</p>
+                          <p className="eyebrow">PrÃƒÂ³ximos pasos</p>
                           <ul style={{ paddingLeft: 18, margin: 0 }}>
                             {nextStepsDetailed.map((item, idx) => (
                               <li key={idx}>

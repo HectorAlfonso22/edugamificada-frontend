@@ -292,6 +292,125 @@ h4 {
   transition: width 200ms ease;
 }
 
+.mission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mission-item {
+  border: 1px solid var(--edu-border);
+  border-radius: 16px;
+  padding: 14px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mission-item p {
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: 0.95rem;
+}
+
+.mission-item__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mission-item__progress {
+  color: var(--edu-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.unit-focus-card {
+  margin-top: 16px;
+  border: 1px solid var(--edu-border);
+  border-radius: 18px;
+  padding: 14px;
+  background: #f8fafc;
+}
+
+.badge-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+}
+
+.badge-card {
+  border-radius: 18px;
+  border: 1px solid var(--edu-border);
+  background: linear-gradient(180deg, #ffffff, #f8fafc);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+}
+
+.badge-card strong {
+  font-size: 16px;
+}
+
+.badge-card p {
+  margin: 0;
+  color: var(--edu-muted);
+  font-size: 14px;
+}
+
+.badge-card span {
+  color: var(--edu-muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge-card__icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  color: #fff;
+  box-shadow: 0 10px 20px rgba(15, 23, 42, 0.12);
+}
+
+.badge-card__icon ion-icon {
+  color: inherit;
+  font-size: 1.6rem;
+}
+
+.badge-card--orange .badge-card__icon {
+  background: linear-gradient(135deg, #fb923c, #f97316);
+}
+
+.badge-card--green .badge-card__icon {
+  background: linear-gradient(135deg, #4ade80, #16a34a);
+}
+
+.badge-card--blue .badge-card__icon {
+  background: linear-gradient(135deg, #60a5fa, #2563eb);
+}
+
+.badge-card--gold .badge-card__icon {
+  background: linear-gradient(135deg, #facc15, #f59e0b);
+}
+
+.badge-card--teal .badge-card__icon {
+  background: linear-gradient(135deg, #2dd4bf, #0f766e);
+}
+
+.badge-card--locked {
+  opacity: 0.74;
+  filter: grayscale(0.15);
+}
+
 .progress-card__header {
   display: flex;
   justify-content: space-between;

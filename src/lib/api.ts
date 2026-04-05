@@ -129,6 +129,19 @@ export type UnitProgressRow = {
   updated_at?: string | null;
 };
 
+export type StudentMission = {
+  code: string;
+  title: string;
+  description: string;
+  unit_key?: string | null;
+  unit_name?: string | null;
+  subject: Subject;
+  progress: number;
+  target: number;
+  metric: "attempts" | "mastery" | string;
+  status: "active" | "completed" | string;
+};
+
 export type TeacherDashboard = {
   overview: {
     total_students: number;
@@ -253,6 +266,20 @@ export async function getTeacherDashboard() {
 export async function getStudentUnitProgress(student_id: string) {
   const { data } = await api.get<{ units: UnitProgressRow[] }>(`/teacher/students/${student_id}/unit-progress`);
   return data.units;
+}
+
+export async function getStudentUnitProgressForUser(student_id: string, subject?: Subject) {
+  const { data } = await api.get<{ units: UnitProgressRow[] }>(`/students/${student_id}/unit-progress`, {
+    params: { subject },
+  });
+  return data.units;
+}
+
+export async function getStudentMissions(student_id: string, subject: Subject) {
+  const { data } = await api.get<{ missions: StudentMission[] }>(`/students/${student_id}/missions`, {
+    params: { subject },
+  });
+  return data.missions;
 }
 
 export async function getStudentErrors(student_id: string) {
