@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   IonButton,
   IonContent,
@@ -15,14 +15,14 @@ import {
   IonTitle,
   IonToolbar,
 } from "@ionic/react";
-import { personAddOutline, arrowBackOutline } from "ionicons/icons";
-import { useHistory, Link } from "react-router-dom";
+import { arrowBackOutline, personAddOutline } from "ionicons/icons";
+import { Link, useHistory } from "react-router-dom";
 import { registerUser } from "../lib/api";
 import { useSession } from "../store/session";
 
 const Register: React.FC = () => {
   const history = useHistory();
-  const { hydrate, hydrated, user, setSession } = useSession();
+  const { setSession } = useSession();
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -33,16 +33,6 @@ const Register: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  useEffect(() => {
-    if (hydrated && user) {
-      history.replace(user.role === "teacher" ? "/teacher" : "/");
-    }
-  }, [hydrated, user, history]);
-
   const handleChange = (key: string, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
@@ -51,22 +41,20 @@ const Register: React.FC = () => {
     event.preventDefault();
     setLoading(true);
     setError(null);
+
     try {
       const payload = {
         email: form.email.trim(),
         password: form.password,
         display_name: form.display_name.trim() || undefined,
         role: form.role as "student" | "teacher",
-        age:
-          form.role === "student" && form.age
-            ? Number(form.age)
-            : undefined,
+        age: form.role === "student" && form.age ? Number(form.age) : undefined,
       };
       const data = await registerUser(payload);
       setSession(data);
       history.replace(data.user.role === "teacher" ? "/teacher" : "/");
-    } catch (_err) {
-      setError("No se pudo crear la cuenta");
+    } catch {
+      setError("No se pudo crear la cuenta.");
     } finally {
       setLoading(false);
     }
@@ -82,8 +70,8 @@ const Register: React.FC = () => {
       <IonContent className="app-background">
         <div className="auth-layout">
           <div className="auth-card">
-            <h1>Únete a EduGamificada</h1>
-            <p>Elige tu rol y comienza a aprender o crear contenido de inmediato.</p>
+            <h1>Unete a EduGamificada</h1>
+            <p>Crea una cuenta limpia y entra con una sesion ya validada desde el arranque.</p>
 
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <IonList lines="none">
@@ -97,7 +85,7 @@ const Register: React.FC = () => {
                   />
                 </IonItem>
                 <IonItem>
-                  <IonLabel position="stacked">Contraseña</IonLabel>
+                  <IonLabel position="stacked">Contrasena</IonLabel>
                   <IonInput
                     type="password"
                     required
@@ -106,12 +94,10 @@ const Register: React.FC = () => {
                   />
                 </IonItem>
                 <IonItem>
-                  <IonLabel position="stacked">Nombre a mostrar</IonLabel>
+                  <IonLabel position="stacked">Nombre visible</IonLabel>
                   <IonInput
                     value={form.display_name}
-                    onIonChange={(e) =>
-                      handleChange("display_name", e.detail.value || "")
-                    }
+                    onIonChange={(e) => handleChange("display_name", e.detail.value || "")}
                   />
                 </IonItem>
                 <IonItem>
@@ -125,7 +111,7 @@ const Register: React.FC = () => {
                     <IonSelectOption value="teacher">Profesor</IonSelectOption>
                   </IonSelect>
                 </IonItem>
-                {form.role === "student" && (
+                {form.role === "student" ? (
                   <IonItem>
                     <IonLabel position="stacked">Edad</IonLabel>
                     <IonInput
@@ -137,20 +123,16 @@ const Register: React.FC = () => {
                       onIonChange={(e) => handleChange("age", e.detail.value || "")}
                     />
                   </IonItem>
-                )}
+                ) : null}
               </IonList>
 
-              {error && (
+              {error ? (
                 <IonText color="danger">
                   <p>{error}</p>
                 </IonText>
-              )}
+              ) : null}
 
-              <IonButton
-                type="submit"
-                expand="block"
-                disabled={loading || !form.email || !form.password}
-              >
+              <IonButton type="submit" expand="block" disabled={loading || !form.email || !form.password}>
                 {loading ? (
                   "Creando..."
                 ) : (
@@ -163,7 +145,7 @@ const Register: React.FC = () => {
             </form>
 
             <IonText>
-              ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+              Ya tienes cuenta? <Link to="/login">Inicia sesion</Link>
             </IonText>
 
             <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>

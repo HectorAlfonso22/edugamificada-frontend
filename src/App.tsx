@@ -1,7 +1,7 @@
 import React from "react";
 import { IonApp, IonRouterOutlet, setupIonicReact } from "@ionic/react";
 import { IonReactRouter } from "@ionic/react-router";
-import { Route, Redirect } from "react-router-dom";
+import { Redirect, Route } from "react-router-dom";
 import Home from "./pages/Home";
 import Play from "./pages/Play";
 import Report from "./pages/Report";
@@ -11,6 +11,8 @@ import TeacherPanel from "./pages/TeacherPanel";
 import Profile from "./pages/Profile";
 import Social from "./pages/Social";
 import PlaySelect from "./pages/PlaySelect";
+import SessionCoordinator from "./components/SessionCoordinator";
+import { ProtectedRoute, PublicOnlyRoute } from "./components/RouteGuards";
 
 import "@ionic/react/css/core.css";
 import "@ionic/react/css/normalize.css";
@@ -30,16 +32,17 @@ export default function App() {
   return (
     <IonApp>
       <IonReactRouter>
+        <SessionCoordinator />
         <IonRouterOutlet>
           <Route exact path="/" component={Home} />
-          <Route exact path="/login" component={Login} />
-          <Route exact path="/register" component={Register} />
-          <Route exact path="/play" component={Play} />
-          <Route exact path="/play-select" component={PlaySelect} />
-          <Route exact path="/report" component={Report} />
-          <Route exact path="/profile" component={Profile} />
-          <Route exact path="/social" component={Social} />
-          <Route exact path="/teacher" component={TeacherPanel} />
+          <PublicOnlyRoute exact path="/login" component={Login} />
+          <PublicOnlyRoute exact path="/register" component={Register} />
+          <ProtectedRoute exact path="/play" component={Play} allowedRoles={["student"]} />
+          <ProtectedRoute exact path="/play-select" component={PlaySelect} allowedRoles={["student"]} />
+          <ProtectedRoute exact path="/report" component={Report} allowedRoles={["student", "teacher"]} />
+          <ProtectedRoute exact path="/profile" component={Profile} allowedRoles={["student"]} />
+          <ProtectedRoute exact path="/social" component={Social} allowedRoles={["student"]} />
+          <ProtectedRoute exact path="/teacher" component={TeacherPanel} allowedRoles={["teacher"]} />
           <Redirect to="/" />
         </IonRouterOutlet>
       </IonReactRouter>

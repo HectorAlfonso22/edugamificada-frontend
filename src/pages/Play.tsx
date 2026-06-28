@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import axios from "axios";
-import type { InputChangeEventDetail } from "@ionic/core";
 
 import {
   IonPage,
@@ -13,7 +12,7 @@ import {
   IonSpinner,
   IonText,
   IonToast,
-  IonInput,
+  IonTextarea,
   IonSkeletonText,
 } from "@ionic/react";
 import { checkmarkDoneOutline, refreshOutline, arrowBackOutline } from "ionicons/icons";
@@ -141,7 +140,7 @@ function normalizeItem(raw: RawItem): Item {
 const Play: React.FC = () => {
   const location = useLocation();
   const history = useHistory();
-  const { hydrate, hydrated, user } = useSession();
+  const { user } = useSession();
   const subject = getSubjectFromLocation(location.search);
 
 
@@ -172,21 +171,11 @@ const Play: React.FC = () => {
     open: false,
     message: "",
   });
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  useEffect(() => {
-    if (hydrated && (!user || user.role !== "student")) {
-      history.replace("/login");
-    }
-  }, [hydrated, user, history]);
-
   const current = items[currentIndex] || null;
   const multiplier = currentStreak >= 5 ? 1.25 : currentStreak >= 3 ? 1.1 : 1;
 
   const loadItems = useCallback(async () => {
-    if (!hydrated || !user || user.role !== "student") return;
+    if (!user || user.role !== "student") return;
     if (loadingRef.current) return;
     loadingRef.current = true;
     setLoadingItems(true);
@@ -253,10 +242,10 @@ const Play: React.FC = () => {
       loadingRef.current = false;
       abortControllerRef.current = null;
     }
-  }, [hydrated, user, subject, mode]);
+  }, [user, subject, mode]);
 
   const loadProgress = useCallback(async () => {
-    if (!hydrated || !user || user.role !== "student") return;
+    if (!user || user.role !== "student") return;
     try {
       const progress = await getProgress(user.id, subject);
       setXp(progress.xp);
@@ -268,10 +257,10 @@ const Play: React.FC = () => {
     } catch {
       // ignorar, no hay progreso guardado aún
     }
-  }, [hydrated, user, subject]);
+  }, [user, subject]);
 
   useEffect(() => {
-    if (!hydrated || !user || user.role !== "student") {
+    if (!user || user.role !== "student") {
       return;
     }
     getDailyProgress(user.id, subject)
@@ -287,7 +276,7 @@ const Play: React.FC = () => {
         nextTimeoutRef.current = null;
       }
     };
-  }, [hydrated, user, user?.role, subject, loadItems, loadProgress]);
+  }, [user, user?.role, subject, loadItems, loadProgress]);
 
   const clearNextTimeout = () => {
     if (nextTimeoutRef.current) {
@@ -428,7 +417,7 @@ const Play: React.FC = () => {
       </IonHeader>
 
       <IonContent className="app-background">
-        {!hydrated || !user || user.role !== "student" ? (
+        {!user || user.role !== "student" ? (
           <div className="auth-layout">
             <IonSpinner />
             <p>Preparando tu sesión...</p>
@@ -507,15 +496,15 @@ const Play: React.FC = () => {
 
             {!loadingItems && current && (
               <div className="question-card">
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                  <span className="question-card__subject">
+                <div className="exercise-meta-row">
+                  <span className="exercise-chip exercise-chip--subject">
                     {current.subject === "matematica" ? "Matemática" : "Castellano"}
                   </span>
                   {current.unitName && (
-                    <span className="reason-chip">{current.unitName}</span>
+                    <span className="exercise-chip">{current.unitName}</span>
                   )}
                   {current.reason && (
-                    <span className="reason-chip">
+                    <span className="exercise-chip exercise-chip--muted">
                       {current.reason === "refuerzo" && "Refuerzo"}
                       {current.reason === "aleatorio" && "Aleatorio"}
                       {current.reason === "custom" && "Docente"}
@@ -525,7 +514,7 @@ const Play: React.FC = () => {
                   )}
                 </div>
 
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+                <div className="mode-toggle-row">
                   <IonButton
                     size="small"
                     fill={mode === "adaptive" ? "solid" : "outline"}
@@ -549,13 +538,15 @@ const Play: React.FC = () => {
                 <p style={{ fontSize: 18, lineHeight: 1.5 }}>{current.stem}</p>
 
                 {current.options.length === 0 ? (
-                  <div style={{ marginTop: 16 }}>
-                    <IonInput
-                      placeholder="Escribe tu respuesta"
+                  <div className="open-answer-box">
+                    <IonTextarea
+                      autoGrow
+                      rows={5}
+                      label="Tu respuesta"
+                      labelPlacement="stacked"
+                      placeholder="Escribe tu respuesta con tus propias palabras..."
                       value={selectedOption}
-                      onIonInput={(e: CustomEvent<InputChangeEventDetail>) =>
-                        setSelectedOption(e.detail.value ?? "")
-                      }
+                      onIonInput={(e) => setSelectedOption(e.detail.value ?? "")}
                     />
                   </div>
                 ) : (

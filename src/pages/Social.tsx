@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   IonButton,
   IonContent,
@@ -31,7 +31,7 @@ import { useSession } from "../store/session";
 
 export default function Social() {
   const history = useHistory();
-  const { hydrate, hydrated, user } = useSession();
+  const { user } = useSession();
   const [loading, setLoading] = useState(true);
   const [friendCode, setFriendCode] = useState("");
   const [myCode, setMyCode] = useState("");
@@ -64,27 +64,17 @@ export default function Social() {
   };
 
   useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  useEffect(() => {
-    if (hydrated && (!user || user.role !== "student")) {
-      history.replace("/login");
-    }
-  }, [hydrated, user, history]);
-
-  useEffect(() => {
-    if (!hydrated || !user || user.role !== "student") return;
+    if (!user || user.role !== "student") return;
     refresh().catch(() => {
       setToast({ open: true, message: "No se pudo cargar Social." });
       setLoading(false);
     });
-  }, [hydrated, user]);
+  }, [user]);
 
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(myCode);
-      setToast({ open: true, message: "Código copiado." });
+      setToast({ open: true, message: "Codigo copiado." });
     } catch {
       setToast({ open: true, message: "No se pudo copiar." });
     }
@@ -123,6 +113,10 @@ export default function Social() {
     }
   };
 
+  if (!user) {
+    return null;
+  }
+
   return (
     <IonPage>
       <IonHeader>
@@ -131,70 +125,100 @@ export default function Social() {
         </IonToolbar>
       </IonHeader>
       <IonContent className="app-background">
-        {!hydrated || !user || user.role !== "student" || loading ? (
-          <div className="auth-layout"><IonSpinner /></div>
+        {loading ? (
+          <div className="auth-layout">
+            <IonSpinner />
+          </div>
         ) : (
           <div className="app-shell">
             <StudentMenu />
-            <section className="hero-card">
-              <div>
+
+            <section className="page-hero page-hero--compact">
+              <div className="page-hero__copy">
                 <p className="eyebrow">Comunidad</p>
-                <h1>Amigos y rachas</h1>
-                <p>Agrega compañeros, revisa solicitudes y construyan rachas juntos.</p>
-                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
-                  <div className="stat-pill">Amigos: {friends.length}</div>
-                  <div className="stat-pill">Solicitudes: {requests.length}</div>
-                  <div className="stat-pill">Rachas activas: {streaks.length}</div>
+                <h1>Amigos y rachas compartidas</h1>
+                <p>Agrega companeros, responde solicitudes y crea retos sociales con menos ruido visual.</p>
+              </div>
+              <div className="page-hero__aside">
+                <div className="metric-strip metric-strip--stacked">
+                  <div className="metric-tile">
+                    <span>Amigos</span>
+                    <strong>{friends.length}</strong>
+                  </div>
+                  <div className="metric-tile">
+                    <span>Solicitudes</span>
+                    <strong>{requests.length}</strong>
+                  </div>
+                  <div className="metric-tile">
+                    <span>Rachas activas</span>
+                    <strong>{streaks.length}</strong>
+                  </div>
                 </div>
               </div>
             </section>
 
-            <div className="teacher-grid">
-              <div className="teacher-card">
-                <h3>Tu código de amigo</h3>
-                <div className="friend-code-card">
-                  <strong>{myCode || "Sin código"}</strong>
-                  <IonButton fill="outline" onClick={copyCode}>
-                    <IonIcon icon={copyOutline} slot="start" />
-                    Copiar
+            <section className="section-block">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Conexion</p>
+                  <h2 className="section-title">Codigo y solicitudes</h2>
+                </div>
+              </div>
+              <div className="teacher-grid">
+                <div className="teacher-card">
+                  <h3>Tu codigo de amigo</h3>
+                  <div className="friend-code-card">
+                    <strong>{myCode || "Sin codigo"}</strong>
+                    <IonButton fill="outline" onClick={copyCode}>
+                      <IonIcon icon={copyOutline} slot="start" />
+                      Copiar
+                    </IonButton>
+                  </div>
+                  <IonInput
+                    label="Enviar solicitud"
+                    labelPlacement="stacked"
+                    placeholder="Ej. EDU-123456"
+                    value={friendCode}
+                    onIonInput={(e) => setFriendCode(e.detail.value || "")}
+                  />
+                  <IonButton onClick={sendRequest}>
+                    <IonIcon icon={personAddOutline} slot="start" />
+                    Enviar solicitud
                   </IonButton>
                 </div>
-                <IonInput
-                  label="Enviar solicitud"
-                  labelPlacement="stacked"
-                  placeholder="Ej. EDU-123456"
-                  value={friendCode}
-                  onIonInput={(e) => setFriendCode(e.detail.value || "")}
-                />
-                <IonButton onClick={sendRequest}>
-                  <IonIcon icon={personAddOutline} slot="start" />
-                  Enviar solicitud
-                </IonButton>
-              </div>
 
-              <div className="teacher-card">
-                <h3>Solicitudes recibidas</h3>
-                <div className="social-card-grid">
-                  {requests.map((requestItem) => (
-                    <div key={requestItem.id} className="social-person-card">
-                      <div className="social-person-card__avatar">
-                        <IonIcon icon={personCircleOutline} />
+                <div className="teacher-card">
+                  <h3>Solicitudes recibidas</h3>
+                  <div className="panel-list">
+                    {requests.map((requestItem) => (
+                      <div key={requestItem.id} className="panel-row panel-row--stacked">
+                        <div>
+                          <strong>{requestItem.display_name}</strong>
+                          <p>Codigo: {requestItem.friend_code || "Sin codigo"}</p>
+                        </div>
+                        <div className="panel-row__meta">
+                          <IonButton size="small" onClick={() => respondRequest(requestItem.id, true)}>
+                            Aceptar
+                          </IonButton>
+                          <IonButton size="small" fill="outline" color="medium" onClick={() => respondRequest(requestItem.id, false)}>
+                            Rechazar
+                          </IonButton>
+                        </div>
                       </div>
-                      <strong>{requestItem.display_name}</strong>
-                      <p>Código: {requestItem.friend_code || "Sin código"}</p>
-                      <div className="social-person-card__actions">
-                        <IonButton size="small" onClick={() => respondRequest(requestItem.id, true)}>Aceptar</IonButton>
-                        <IonButton size="small" fill="outline" color="medium" onClick={() => respondRequest(requestItem.id, false)}>Rechazar</IonButton>
-                      </div>
-                    </div>
-                  ))}
-                  {!requests.length && <div className="weak-item">No hay solicitudes pendientes.</div>}
+                    ))}
+                    {!requests.length ? <div className="panel-row">No hay solicitudes pendientes.</div> : null}
+                  </div>
                 </div>
               </div>
-            </div>
+            </section>
 
-            <div className="teacher-card">
-              <h3>Amigos</h3>
+            <section className="section-block">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Red social</p>
+                  <h2 className="section-title">Amigos activos</h2>
+                </div>
+              </div>
               <div className="social-card-grid">
                 {friends.map((friend) => {
                   const streak = streakByFriendId.get(friend.friend_id);
@@ -204,12 +228,10 @@ export default function Social() {
                         <IonIcon icon={personCircleOutline} />
                       </div>
                       <strong>{friend.friend_name}</strong>
-                      <p>Código: {friend.friend_code || "Sin código"}</p>
-                      {streak && (
-                        <div className="social-person-card__streak">
-                          Racha actual: {streak.current_streak} días
-                        </div>
-                      )}
+                      <p>Codigo: {friend.friend_code || "Sin codigo"}</p>
+                      {streak ? (
+                        <div className="social-person-card__streak">Racha actual: {streak.current_streak} dias</div>
+                      ) : null}
                       <div className="social-person-card__actions">
                         <IonButton size="small" fill="outline" onClick={() => history.push(`/profile?student=${friend.friend_id}`)}>
                           <IonIcon icon={personCircleOutline} slot="start" />
@@ -227,11 +249,12 @@ export default function Social() {
                     </div>
                   );
                 })}
-                {!friends.length && <div className="weak-item">Todavía no tienes amigos agregados.</div>}
+                {!friends.length ? <div className="panel-row">Todavia no tienes amigos agregados.</div> : null}
               </div>
-            </div>
+            </section>
           </div>
         )}
+
         <IonToast
           isOpen={toast.open}
           message={toast.message}

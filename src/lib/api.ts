@@ -1,5 +1,13 @@
 import axios from "axios";
 
+let authFailureHandler: ((message?: string) => void) | null = null;
+let authFailureTriggered = false;
+
+const shouldHandleUnauthorized = (url?: string) => {
+  const path = String(url || "");
+  return !path.includes("/auth/login") && !path.includes("/auth/register");
+};
+
 const BASE_URL =
   process.env.REACT_APP_API_URL?.trim() || "http://127.0.0.1:8000";
 
@@ -234,10 +242,41 @@ export type SharedStreak = {
 export const setAuthToken = (token?: string | null) => {
   if (token) {
     api.defaults.headers.common.Authorization = `Bearer ${token}`;
+    authFailureTriggered = false;
   } else {
     delete api.defaults.headers.common.Authorization;
+    authFailureTriggered = false;
   }
 };
+
+export const setAuthFailureHandler = (handler: ((message?: string) => void) | null) => {
+  authFailureHandler = handler;
+  authFailureTriggered = false;
+};
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const detail =
+      typeof error?.response?.data?.detail === "string"
+        ? error.response.data.detail
+        : undefined;
+    const requestUrl = error?.config?.url as string | undefined;
+
+    if (
+      status === 401 &&
+      shouldHandleUnauthorized(requestUrl) &&
+      authFailureHandler &&
+      !authFailureTriggered
+    ) {
+      authFailureTriggered = true;
+      authFailureHandler(detail || "Tu sesion ya no es valida.");
+    }
+
+    return Promise.reject(error);
+  }
+);
 
 export function sendAttempt(payload: AttemptPayload) {
   return api.post("/attempts", payload);

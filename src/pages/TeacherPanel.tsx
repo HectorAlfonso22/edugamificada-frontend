@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { jsPDF } from "jspdf";
 import {
   IonButton,
   IonContent,
@@ -58,7 +59,7 @@ const UNITS: Record<Subject, { key: string; name: string }[]> = {
 
 export default function TeacherPanel() {
   const history = useHistory();
-  const { user, hydrate, hydrated } = useSession();
+  const { user } = useSession();
   const [dashboard, setDashboard] = useState<TeacherDashboard | null>(null);
   const [students, setStudents] = useState<AuthUser[]>([]);
   const [selectedStudentId, setSelectedStudentId] = useState("");
@@ -130,6 +131,14 @@ export default function TeacherPanel() {
 
   const formatDateValue = (value?: string | null) =>
     value ? new Date(value).toLocaleDateString("es-PY") : "Sin fecha";
+
+  const reportFileBaseName = () => {
+    const safeName = (selectedStudent?.display_name || selectedStudent?.email || "alumno")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    return `reporte-${safeName || "alumno"}-${reportDate.replace(/\//g, "-")}`;
+  };
 
   const generateReportHtml = () => {
     const reportStudentName = selectedStudent?.display_name || selectedStudent?.email || "Sin selección";
@@ -428,6 +437,8 @@ export default function TeacherPanel() {
 </html>`;
   };
 
+  // Kept private while PDF export replaces the previous downloadable HTML flow.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const exportReport = () => {
     if (!selectedStudent) {
       setError("Selecciona un alumno para generar el reporte.");
@@ -436,16 +447,138 @@ export default function TeacherPanel() {
     const blob = new Blob([generateReportHtml()], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    const safeName = (selectedStudent.display_name || selectedStudent.email || "alumno")
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
     link.href = url;
-    link.download = `reporte-${safeName || "alumno"}-${reportDate.replace(/\//g, "-")}.html`;
+    link.download = `${reportFileBaseName()}.html`;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  };
+
+  const exportReportPdf = () => {
+    if (!selectedStudent) {
+      setError("Selecciona un alumno para generar el reporte.");
+      return;
+    }
+
+    const doc = new jsPDF({ unit: "pt", format: "a4" });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 44;
+    const contentWidth = pageWidth - margin * 2;
+    let y = margin;
+
+    const ensureSpace = (height: number) => {
+      if (y + height <= pageHeight - margin) return;
+      doc.addPage();
+      y = margin;
+    };
+
+    const addText = (
+      text: string,
+      options: { size?: number; style?: "normal" | "bold"; color?: [number, number, number]; gap?: number } = {}
+    ) => {
+      const size = options.size || 10;
+      const gap = options.gap ?? 6;
+      doc.setFont("helvetica", options.style || "normal");
+      doc.setFontSize(size);
+      doc.setTextColor(...(options.color || [15, 23, 42]));
+      const lines = doc.splitTextToSize(text || "-", contentWidth);
+      ensureSpace(lines.length * (size + 4) + gap);
+      doc.text(lines, margin, y);
+      y += lines.length * (size + 4) + gap;
+    };
+
+    const addSection = (title: string) => {
+      ensureSpace(34);
+      y += 8;
+      doc.setDrawColor(219, 226, 234);
+      doc.line(margin, y, pageWidth - margin, y);
+      y += 22;
+      addText(title, { size: 14, style: "bold", gap: 10 });
+    };
+
+    const addRow = (label: string, value: string) => {
+      ensureSpace(32);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(label, margin, y);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(10);
+      doc.setTextColor(15, 23, 42);
+      const lines = doc.splitTextToSize(value || "-", contentWidth - 150);
+      doc.text(lines, margin + 150, y);
+      y += Math.max(20, lines.length * 14);
+    };
+
+    const reportStudentName = selectedStudent.display_name || selectedStudent.email || "Sin seleccion";
+    const activeAssignments = assignments.filter((item) => item.status === "active");
+
+    doc.setFillColor(22, 101, 52);
+    doc.rect(0, 0, pageWidth, 116, "F");
+    doc.setTextColor(240, 253, 244);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(22);
+    doc.text("Informe pedagogico del alumno", margin, 48);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(11);
+    doc.text(`Alumno: ${reportStudentName}`, margin, 74);
+    doc.text(`Fecha: ${reportDate}`, margin, 94);
+    y = 146;
+
+    addSection("Resumen ejecutivo");
+    addRow("Docente", user?.display_name || user?.email || "Profesor");
+    addRow("Unidades registradas", String(unitProgress.length));
+    addRow("Errores recientes", String(errors.length));
+    addRow("Asignaciones activas", String(activeAssignments.length));
+    (dashboard?.recommendations || []).slice(0, 6).forEach((item) => addText(`- ${item}`));
+
+    addSection("Progreso por unidades");
+    if (unitProgress.length) {
+      unitProgress.forEach((item) => {
+        addText(
+          `${item.unit_name} | ${formatSubject(item.subject)} | Intentos: ${item.total_attempts} | Precision: ${formatPercent(item.accuracy)} | Dominio: ${formatPercent(item.p_mastery)} | Estado: ${item.status}`,
+          { gap: 8 }
+        );
+      });
+    } else {
+      addText("No hay progreso por unidades registrado.");
+    }
+
+    addSection("Errores recientes a revisar");
+    if (errors.length) {
+      errors.slice(0, 12).forEach((item) => {
+        addText(`${formatSubject(item.subject)} - ${formatDateValue(item.created_at)}`, { style: "bold", gap: 2 });
+        addText(`Pregunta: ${item.prompt || "Sin enunciado"}`, { gap: 2 });
+        addText(`Respuesta del alumno: ${item.answer_text || "sin respuesta"}`, { gap: 10 });
+      });
+    } else {
+      addText("Sin errores recientes registrados.");
+    }
+
+    addSection("Asignaciones activas");
+    if (activeAssignments.length) {
+      activeAssignments.forEach((item) => {
+        addText(
+          `${item.title} | ${formatSubject(item.subject)} | ${item.unit_name} | Avance: ${item.completed_attempts}/${item.target_attempts} | Dificultad: ${item.difficulty || "No indicada"} | Notas: ${item.notes || "Sin notas"}`,
+          { gap: 10 }
+        );
+      });
+    } else {
+      addText("No hay asignaciones activas.");
+    }
+
+    addSection("Observaciones del docente");
+    if (notes.length) {
+      notes.forEach((item) => {
+        addText(`${formatDateValue(item.created_at)} - ${item.note}`);
+      });
+    } else {
+      addText("Sin notas registradas.");
+    }
+
+    doc.save(`${reportFileBaseName()}.pdf`);
   };
 
   const refreshAll = async (studentId?: string) => {
@@ -486,13 +619,10 @@ export default function TeacherPanel() {
     }
   };
 
-  useEffect(() => { hydrate(); }, [hydrate]);
   useEffect(() => {
-    if (!hydrated) return;
-    if (!user) return history.replace("/login");
-    if (user.role !== "teacher") return history.replace("/");
+    if (!user || user.role !== "teacher") return;
     refreshAll();
-  }, [hydrated, user]);
+  }, [user]);
 
   useEffect(() => {
     if (!selectedStudentId) return;
@@ -567,16 +697,16 @@ export default function TeacherPanel() {
     <IonPage>
       <IonHeader><IonToolbar><IonTitle>Panel docente</IonTitle></IonToolbar></IonHeader>
       <IonContent className="app-background">
-        {!hydrated || !user || user.role !== "teacher" || loading ? (
+        {!user || user.role !== "teacher" || loading ? (
           <div className="auth-layout"><IonSpinner /></div>
         ) : (
-          <div className="app-shell">
+          <div className="app-shell teacher-panel-shell">
             {error && (
               <div className="question-card">
                 <IonLabel color="danger">{error}</IonLabel>
               </div>
             )}
-            <section className="hero-card">
+            <section className="page-hero page-hero--compact">
               <div>
                 <p className="eyebrow">Vista docente</p>
                 <h1>Seguimiento, intervención y diseño</h1>
@@ -591,11 +721,19 @@ export default function TeacherPanel() {
                 <IonButton fill="outline" onClick={() => refreshAll()}>
                   <IonIcon icon={refreshOutline} slot="start" />Actualizar
                 </IonButton>
-                <IonButton fill="outline" onClick={exportReport}>
-                  <IonIcon icon={printOutline} slot="start" />Generar reporte
+                <IonButton fill="outline" onClick={exportReportPdf}>
+                  <IonIcon icon={printOutline} slot="start" />Descargar PDF
                 </IonButton>
               </div>
             </section>
+
+            <section className="section-block teacher-workspace-section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Panorama del grupo</p>
+                  <h2 className="section-title">Alertas, recomendaciones y actividad</h2>
+                </div>
+              </div>
 
             <div className="teacher-grid">
               <div className="teacher-card">
@@ -683,6 +821,15 @@ export default function TeacherPanel() {
                 </div>
               </div>
             </div>
+            </section>
+
+            <section className="section-block teacher-workspace-section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Seguimiento individual</p>
+                  <h2 className="section-title">Alumno, progreso y errores recientes</h2>
+                </div>
+              </div>
 
             <div className="teacher-card">
               <h3>Alumno seleccionado</h3>
@@ -734,6 +881,15 @@ export default function TeacherPanel() {
                 </div>
               </div>
             </div>
+            </section>
+
+            <section className="section-block teacher-workspace-section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Documento docente</p>
+                  <h2 className="section-title">Informe imprimible del alumno</h2>
+                </div>
+              </div>
 
             <div className="teacher-card teacher-card--printable">
               <h3>Resumen del alumno</h3>
@@ -823,6 +979,15 @@ export default function TeacherPanel() {
                 </div>
               </div>
             </div>
+            </section>
+
+            <section className="section-block teacher-workspace-section">
+              <div className="section-head">
+                <div>
+                  <p className="eyebrow">Creacion y gestion</p>
+                  <h2 className="section-title">Preguntas, asignaciones y notas</h2>
+                </div>
+              </div>
 
             <div className="teacher-grid">
               <div className="teacher-card">
@@ -935,6 +1100,7 @@ export default function TeacherPanel() {
                 ))}
               </ul></div>
             </div>
+            </section>
 
             <IonButton expand="block" fill="outline" onClick={() => history.push("/report")}>Ver reporte detallado</IonButton>
             <IonButton expand="block" onClick={() => history.push("/")}><IonIcon icon={arrowBackOutline} slot="start" />Volver al inicio</IonButton>

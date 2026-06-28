@@ -1,23 +1,12 @@
-import React, { useEffect } from "react";
-import { IonContent, IonHeader, IonIcon, IonPage, IonSpinner, IonTitle, IonToolbar } from "@ionic/react";
+import React from "react";
+import { IonContent, IonHeader, IonPage, IonTitle, IonToolbar } from "@ionic/react";
 import { bookOutline, calculatorOutline } from "ionicons/icons";
 import { useHistory } from "react-router-dom";
 import StudentMenu from "../components/StudentMenu";
-import { useSession } from "../store/session";
+import SubjectActionCard from "../components/SubjectActionCard";
 
 export default function PlaySelect() {
   const history = useHistory();
-  const { hydrate, hydrated, user } = useSession();
-
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  useEffect(() => {
-    if (hydrated && (!user || user.role !== "student")) {
-      history.replace("/login");
-    }
-  }, [hydrated, user, history]);
 
   return (
     <IonPage>
@@ -27,33 +16,44 @@ export default function PlaySelect() {
         </IonToolbar>
       </IonHeader>
       <IonContent className="app-background">
-        {!hydrated || !user || user.role !== "student" ? (
-          <div className="auth-layout"><IonSpinner /></div>
-        ) : (
-          <div className="app-shell">
-            <StudentMenu />
-            <section className="hero-card">
-              <div>
-                <p className="eyebrow">Elegir materia</p>
-                <h1>¿Qué quieres practicar hoy?</h1>
-                <p>Selecciona una materia para iniciar una nueva lección.</p>
-              </div>
-            </section>
+        <div className="app-shell">
+          <StudentMenu />
 
-            <div className="subject-grid">
-              <button className="subject-card" onClick={() => history.push("/play?subject=matematica")}>
-                <IonIcon icon={calculatorOutline} className="subject-card__icon" />
-                <strong>Matemática</strong>
-                <p className="eyebrow">Números, medida y datos</p>
-              </button>
-              <button className="subject-card" onClick={() => history.push("/play?subject=castellano")}>
-                <IonIcon icon={bookOutline} className="subject-card__icon" />
-                <strong>Castellano</strong>
-                <p className="eyebrow">Lectura, escritura y comprensión</p>
-              </button>
+          <section className="page-hero page-hero--compact">
+            <div className="page-hero__copy">
+              <p className="eyebrow">Elegir materia</p>
+              <h1>Que quieres practicar hoy?</h1>
+              <p>Selecciona una materia para iniciar una nueva leccion con ejercicios adaptativos.</p>
             </div>
-          </div>
-        )}
+          </section>
+
+          <section className="section-block">
+            <div className="section-head">
+              <div>
+                <p className="eyebrow">Materias</p>
+                <h2 className="section-title">Comienza desde una accion clara</h2>
+              </div>
+            </div>
+            <div className="action-grid action-grid--large">
+              <SubjectActionCard
+                icon={calculatorOutline}
+                title="Matematica"
+                description="Practica numeros, operaciones, medida y datos con una ruta guiada."
+                eyebrow="Leccion activa"
+                accent="math"
+                onClick={() => history.push("/play?subject=matematica")}
+              />
+              <SubjectActionCard
+                icon={bookOutline}
+                title="Castellano"
+                description="Trabaja lectura, escritura y comprension con ejercicios del dia."
+                eyebrow="Leccion activa"
+                accent="language"
+                onClick={() => history.push("/play?subject=castellano")}
+              />
+            </div>
+          </section>
+        </div>
       </IonContent>
     </IonPage>
   );

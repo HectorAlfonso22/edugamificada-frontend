@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import axios from "axios";
 import {
   IonButton,
@@ -15,26 +15,16 @@ import {
   IonToolbar,
 } from "@ionic/react";
 import { arrowBackOutline, logInOutline } from "ionicons/icons";
-import { useHistory, Link } from "react-router-dom";
+import { Link, useHistory } from "react-router-dom";
 import { loginUser } from "../lib/api";
 import { useSession } from "../store/session";
 
 const Login: React.FC = () => {
   const history = useHistory();
-  const { hydrate, hydrated, user, setSession } = useSession();
+  const { setSession } = useSession();
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    hydrate();
-  }, [hydrate]);
-
-  useEffect(() => {
-    if (hydrated && user) {
-      history.replace(user.role === "teacher" ? "/teacher" : "/");
-    }
-  }, [hydrated, user, history]);
 
   const handleChange = (field: "email" | "password", value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -44,6 +34,7 @@ const Login: React.FC = () => {
     event.preventDefault();
     setLoading(true);
     setError(null);
+
     try {
       const data = await loginUser(form);
       setSession(data);
@@ -53,14 +44,14 @@ const Login: React.FC = () => {
         const status = err.response?.status;
         const detail = err.response?.data?.detail;
         if (status === 401) {
-          setError("Credenciales inválidas");
+          setError("Credenciales invalidas.");
         } else if (typeof detail === "string" && detail.trim()) {
           setError(detail);
         } else {
-          setError("No se pudo iniciar sesión. Revisa el backend.");
+          setError("No se pudo iniciar sesion. Revisa el backend.");
         }
       } else {
-        setError("No se pudo iniciar sesión. Revisa el backend.");
+        setError("No se pudo iniciar sesion. Revisa el backend.");
       }
     } finally {
       setLoading(false);
@@ -71,14 +62,14 @@ const Login: React.FC = () => {
     <IonPage>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>Iniciar sesión</IonTitle>
+          <IonTitle>Iniciar sesion</IonTitle>
         </IonToolbar>
       </IonHeader>
       <IonContent className="app-background">
         <div className="auth-layout">
           <div className="auth-card">
             <h1>Bienvenido de nuevo</h1>
-            <p>Continúa tus misiones personalizadas con un solo click.</p>
+            <p>Entra con una sesion validada antes de volver a tus actividades.</p>
 
             <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               <IonList lines="none">
@@ -92,7 +83,7 @@ const Login: React.FC = () => {
                   />
                 </IonItem>
                 <IonItem>
-                  <IonLabel position="stacked">Contraseña</IonLabel>
+                  <IonLabel position="stacked">Contrasena</IonLabel>
                   <IonInput
                     type="password"
                     value={form.password}
@@ -102,17 +93,13 @@ const Login: React.FC = () => {
                 </IonItem>
               </IonList>
 
-              {error && (
+              {error ? (
                 <IonText color="danger">
                   <p>{error}</p>
                 </IonText>
-              )}
+              ) : null}
 
-              <IonButton
-                type="submit"
-                expand="block"
-                disabled={loading || !form.email || !form.password}
-              >
+              <IonButton type="submit" expand="block" disabled={loading || !form.email || !form.password}>
                 {loading ? (
                   "Ingresando..."
                 ) : (
@@ -125,7 +112,7 @@ const Login: React.FC = () => {
             </form>
 
             <IonText>
-              ¿Aún no tienes cuenta? <Link to="/register">Crea una</Link>
+              Aun no tienes cuenta? <Link to="/register">Crea una</Link>
             </IonText>
 
             <IonButton expand="block" fill="clear" onClick={() => history.push("/")}>
