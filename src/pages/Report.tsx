@@ -161,7 +161,7 @@ export default function Report() {
   const accuracyPercent = Math.round((data?.accuracy || 0) * 100);
   const avgTime = Math.round((data?.time_avg_ms || 0) / 1000);
   const weakSkills = data?.weak_skills || [];
-  // Fusiona habilidades dÃƒÂ©biles con los focos sugeridos (evita duplicados)
+  // Fusiona habilidades débiles con los focos sugeridos (evita duplicados)
   const focusRaw = summary?.focus || [];
   const focusSet = new Map<string, number | null>();
   weakSkills.forEach((w) => focusSet.set(w.name.toLowerCase(), w.p));
@@ -255,7 +255,7 @@ export default function Report() {
                 </div>
                 {daily && (
                   <div className="stat-pill" style={{ marginTop: 8 }}>
-                    Meta diaria: {daily.attempts_today}/{daily.goal} | Racha: {daily.streak_days} dÃƒÂ­as
+                    Meta diaria: {daily.attempts_today}/{daily.goal} | Racha: {daily.streak_days} días
                   </div>
                 )}
                 {user.role === "teacher" && students.length > 0 && (
@@ -434,7 +434,7 @@ export default function Report() {
                       ) : null}
                       {nextStepsDetailed.length ? (
                         <div style={{ marginTop: 12 }}>
-                          <p className="eyebrow">PrÃƒÂ³ximos pasos</p>
+                          <p className="eyebrow">Próximos pasos</p>
                           <ul style={{ paddingLeft: 18, margin: 0 }}>
                             {nextStepsDetailed.map((item, idx) => (
                               <li key={idx}>

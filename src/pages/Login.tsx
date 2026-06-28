@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import axios from "axios";
 import {
   IonButton,
   IonContent,
@@ -47,8 +48,20 @@ const Login: React.FC = () => {
       const data = await loginUser(form);
       setSession(data);
       history.replace(data.user.role === "teacher" ? "/teacher" : "/");
-    } catch (_err) {
-      setError("Credenciales inválidas");
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const status = err.response?.status;
+        const detail = err.response?.data?.detail;
+        if (status === 401) {
+          setError("Credenciales inválidas");
+        } else if (typeof detail === "string" && detail.trim()) {
+          setError(detail);
+        } else {
+          setError("No se pudo iniciar sesión. Revisa el backend.");
+        }
+      } else {
+        setError("No se pudo iniciar sesión. Revisa el backend.");
+      }
     } finally {
       setLoading(false);
     }

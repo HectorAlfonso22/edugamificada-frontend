@@ -162,9 +162,9 @@ export default function Profile() {
   const copyFriendCode = async () => {
     try {
       await navigator.clipboard.writeText(profile?.profile.friend_code || "");
-      setToast({ open: true, message: "CÃ³digo copiado." });
+      setToast({ open: true, message: "Código copiado." });
     } catch {
-      setToast({ open: true, message: "No se pudo copiar el cÃ³digo." });
+      setToast({ open: true, message: "No se pudo copiar el código." });
     }
   };
 
@@ -215,9 +215,9 @@ export default function Profile() {
             <StudentMenu />
             <section className="hero-card">
               <div>
-                <p className="eyebrow">{isOwnProfile ? "Tu perfil" : "Perfil de compaÃ±ero"}</p>
+                <p className="eyebrow">{isOwnProfile ? "Tu perfil" : "Perfil de compañero"}</p>
                 <h1>{profile?.user.display_name || profile?.user.email || "Alumno"}</h1>
-                <p>{profile?.profile.bio || "TodavÃ­a no hay una descripciÃ³n en este perfil."}</p>
+                <p>{profile?.profile.bio || "Todavía no hay una descripción en este perfil."}</p>
                 <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
                   <div className="stat-pill">Insignias: {profile?.profile.achievements_count || achievements.length}</div>
                   <div className="stat-pill">Rachas compartidas: {profile?.profile.shared_streaks_count || 0}</div>
@@ -240,7 +240,7 @@ export default function Profile() {
                       onIonInput={(e) => setForm((prev) => ({ ...prev, display_name: e.detail.value || "" }))}
                     />
                     <IonTextarea
-                      label="DescripciÃ³n"
+                      label="Descripción"
                       labelPlacement="stacked"
                       value={form.bio}
                       rows={3}
@@ -270,10 +270,10 @@ export default function Profile() {
                 </div>
 
                 <div className="teacher-card">
-                  <h3>CÃ³digo de amigo</h3>
-                  <p className="eyebrow">Comparte este cÃ³digo con tus compaÃ±eros</p>
+                  <h3>Código de amigo</h3>
+                  <p className="eyebrow">Comparte este código con tus compañeros</p>
                   <div className="friend-code-card">
-                    <strong>{profile?.profile.friend_code || "Sin cÃ³digo"}</strong>
+                    <strong>{profile?.profile.friend_code || "Sin código"}</strong>
                     <IonButton fill="outline" onClick={copyFriendCode}>
                       <IonIcon icon={copyOutline} slot="start" />
                       Copiar
@@ -307,7 +307,7 @@ export default function Profile() {
                       <p>{achievement.description}</p>
                     </div>
                   ))}
-                  {!achievements.length && <div className="weak-item">AÃºn no hay insignias desbloqueadas.</div>}
+                  {!achievements.length && <div className="weak-item">Aún no hay insignias desbloqueadas.</div>}
                 </div>
               </div>
 
@@ -346,7 +346,7 @@ export default function Profile() {
                     {requests.map((requestItem) => (
                       <div key={requestItem.id} className="weak-item" style={{ display: "block" }}>
                         <strong>{requestItem.display_name}</strong>
-                        <p style={{ margin: "6px 0" }}>CÃ³digo: {requestItem.friend_code || "Sin cÃ³digo"}</p>
+                        <p style={{ margin: "6px 0" }}>Código: {requestItem.friend_code || "Sin código"}</p>
                         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                           <IonButton size="small" onClick={() => respondRequest(requestItem.id, true)}>Aceptar</IonButton>
                           <IonButton size="small" fill="outline" color="medium" onClick={() => respondRequest(requestItem.id, false)}>Rechazar</IonButton>
@@ -399,7 +399,7 @@ export default function Profile() {
                         <strong>{streak.title}</strong>
                         <span>{streak.friend_name}</span>
                       </div>
-                      <span className="weak-item__value">{streak.current_streak} dÃ­as Â· mejor {streak.best_streak}</span>
+                      <span className="weak-item__value">{streak.current_streak} días · mejor {streak.best_streak}</span>
                     </div>
                   ))}
                   {!streaks.length && <div className="weak-item">No hay rachas compartidas activas.</div>}
